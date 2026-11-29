@@ -7,23 +7,30 @@ on:
 
 concurrency:
   group: mutation-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   stryker-ci-frontend:
+    name: stryker-ci-frontend (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # 60, not 30. The lane grew into its old ceiling and started cancelling: the four
-    # scheduled runs to 2026-08-27 took 14.7, 27.2, 26.4 and 29.3 minutes, and the fifth
-    # was killed at the 30-minute mark with nothing reported. A cancelled mutation run is
-    # not a slow one -- it produces no score at all, so the lane had silently stopped
-    # measuring anything. Doubling the ceiling restores the headroom the 14.7-minute run
-    # originally had. This is a weekly workflow on a public repository, so the runner
-    # minutes are free; the only cost of the larger bound is a longer wait when Stryker
-    # genuinely hangs, which is what the bound is still there to catch.
-    timeout-minutes: 60
+    # 30 is the house cap. One unsharded run took 42 to 57 minutes (the last eight
+    # scheduled runs to 2026-11-26), so the lane is split into three directory shards that
+    # each fit the cap. The shards together cover everything stryker.conf.json mutates;
+    # scripts/assert-stryker-compat.test.mjs fails if a source directory has no shard.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: components
+            scope: 'src/components/**/*.ts,src/components/**/*.tsx'
+          - shard: data
+            scope: 'src/api/**/*.ts,src/api/**/*.tsx,src/hooks/**/*.ts,src/hooks/**/*.tsx,src/lib/**/*.ts,src/lib/**/*.tsx'
+          - shard: pages-root
+            scope: 'src/pages/**/*.ts,src/pages/**/*.tsx,src/*.ts,src/*.tsx'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,12 +53,14 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Run Stryker
+        env:
+          STRYKER_MUTATE_SCOPE: ${{ matrix.scope }}
         run: npm run test:mutation -w @fix-portal/ci-frontend
 
       - name: Upload mutation report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.shard }}
           path: packages/ci-frontend/reports/mutation/**
           if-no-files-found: error

@@ -213,6 +213,15 @@ jobs:
                   "Restore the label, or turn auto-review on."
               )
               sys.exit(1)
+          # A `!` entry is an exclusion: a PR carrying that label is never reviewed. CodeRabbit matches
+          # labels exactly and case-sensitively (docs.coderabbit.ai/pr-reviews/when-reviews-run), so
+          # only the literal `!review-high` cancels the label; a glob or another case does not.
+          if "!review-high" in labels:
+              print(
+                  f"::error file={path}::reviews.auto_review.labels contains '!review-high', an exclusion that "
+                  "stops CodeRabbit reviewing any PR labelled review-high. Remove the exclusion, or turn auto-review on."
+              )
+              sys.exit(1)
           print("CodeRabbit is label-triggered and review-high is in its labels.")
           PY
 
