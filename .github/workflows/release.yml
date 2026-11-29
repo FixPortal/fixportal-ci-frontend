@@ -66,12 +66,9 @@ jobs:
           # Full fetch of main, not --depth: the tag may name an older main commit, and a
           # shallow fetch leaves merge-base no shared history to walk.
           git fetch --no-tags origin main
-          # PEEL the ref first. For an ANNOTATED or signed tag, GITHUB_SHA is the tag
-          # OBJECT's sha, not a commit, and merge-base then fails with a confusing
-          # message rather than the intended one. `^{commit}` peels a tag object and is
-          # the identity for a plain commit sha, so this is correct either way.
-          tagged_commit="$(git rev-parse "${GITHUB_SHA}^{commit}")"
-          if ! git merge-base --is-ancestor "$tagged_commit" FETCH_HEAD; then
+          # merge-base peels an annotated tag object itself (observed: an annotated tag's
+          # object sha exits 0 against a descendant), so no explicit peel is needed.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
             echo "::error::Tag '${GITHUB_REF_NAME}' names a commit that is not reachable from main. Only reviewed, merged commits may be released."
             exit 1
           fi

@@ -8,6 +8,7 @@ import { parse } from 'yaml'
 import {
   boundedRun,
   ensureCompatibility,
+  mutateArgs,
   ownedDirectory,
   readObserverEvents,
 } from './assert-stryker-compat.mjs'
@@ -95,7 +96,15 @@ it('requires the unconditional real canary and protected mutation entrypoint', (
   )
   const workflow = parse(fs.readFileSync('.github/workflows/mutation.yml', 'utf8'))
   const mutation = workflow.jobs['stryker-ci-frontend']
-  assert.equal(mutation['timeout-minutes'], 60)
+  assert.equal(mutation['timeout-minutes'], 30)
+  assert.equal(workflow.concurrency['cancel-in-progress'], true)
+  // The lane is sharded so each leg fits the 30-minute house cap; the shards must together
+  // cover every source directory the config mutates.
+  const scopes = mutation.strategy.matrix.include.map((shard) => shard.scope).join(',')
+  for (const dir of ['api', 'components', 'hooks', 'lib', 'pages'])
+    assert.ok(scopes.includes(`src/${dir}/`), `no mutation shard covers src/${dir}`)
+  assert.ok(scopes.includes('src/*.ts'))
+  assert.equal(mutation.strategy['fail-fast'], false)
   assert.ok(
     mutation.steps.some(
       (step) =>
@@ -104,6 +113,22 @@ it('requires the unconditional real canary and protected mutation entrypoint', (
         step['continue-on-error'] === undefined,
     ),
   )
+})
+
+describe('mutation shard scope', () => {
+  it('adds nothing without a scope', () => {
+    assert.deepEqual(mutateArgs('.', undefined), [])
+  })
+  it('keeps the config exclusions beside the shard globs', () => {
+    const args = mutateArgs('.', 'src/api/**/*.ts,src/lib/**/*.ts')
+    assert.equal(args[0], '--mutate')
+    const globs = args[1].split(',')
+    assert.deepEqual(globs.slice(0, 2), ['src/api/**/*.ts', 'src/lib/**/*.ts'])
+    assert.ok(globs.includes('!src/**/*.test.ts'))
+    assert.ok(
+      globs.every((g) => g.startsWith('!') || g.startsWith('src/api/') || g.startsWith('src/lib/')),
+    )
+  })
 })
 
 for (const [label, body, expected] of [

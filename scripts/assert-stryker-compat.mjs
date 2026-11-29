@@ -189,13 +189,23 @@ export async function runCanary(project) {
     removeOwnedCanary(owned, resolved, cache)
   }
 }
-export function runMutation(project, cli) {
+// STRYKER_MUTATE_SCOPE (comma-separated globs) narrows a run to one shard of the lane while
+// keeping the config's own exclusions, so a sharded workflow cannot mutate test files.
+export function mutateArgs(project, scope) {
+  if (!scope) return []
+  const config = JSON.parse(
+    fs.readFileSync(path.join(project, workspacePath, 'stryker.conf.json'), 'utf8'),
+  )
+  const globs = scope.split(',').filter(Boolean)
+  return ['--mutate', [...globs, ...config.mutate.filter((g) => g.startsWith('!'))].join(',')]
+}
+export function runMutation(project, cli, scope = process.env.STRYKER_MUTATE_SCOPE) {
   const root = fs.realpathSync(project)
   const executable = contained(
     root,
     fs.realpathSync(cli ?? path.join(root, corePath, 'bin/stryker.js')),
   )
-  const child = spawn(process.execPath, [executable, 'run'], {
+  const child = spawn(process.execPath, [executable, 'run', ...mutateArgs(root, scope)], {
     cwd: path.join(root, workspacePath),
     stdio: 'inherit',
   })
