@@ -99,11 +99,19 @@ it('requires the unconditional real canary and protected mutation entrypoint', (
   assert.equal(mutation['timeout-minutes'], 30)
   assert.equal(workflow.concurrency['cancel-in-progress'], true)
   // The lane is sharded so each leg fits the 30-minute house cap; the shards must together
-  // cover every source directory the config mutates.
-  const scopes = mutation.strategy.matrix.include.map((shard) => shard.scope).join(',')
-  for (const dir of ['api', 'components', 'hooks', 'lib', 'pages'])
-    assert.ok(scopes.includes(`src/${dir}/`), `no mutation shard covers src/${dir}`)
-  assert.ok(scopes.includes('src/*.ts'))
+  // cover every file the config mutates, so a dropped glob or a new src directory fails here.
+  const scopes = mutation.strategy.matrix.include.flatMap((shard) => shard.scope.split(','))
+  const config = JSON.parse(fs.readFileSync('packages/ci-frontend/stryker.conf.json', 'utf8'))
+  const cwd = 'packages/ci-frontend'
+  const exclusions = config.mutate.filter((g) => g.startsWith('!')).map((g) => g.slice(1))
+  const mutated = config.mutate
+    .filter((g) => !g.startsWith('!'))
+    .flatMap((g) => fs.globSync(g, { cwd }))
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => !exclusions.some((g) => path.posix.matchesGlob(file, g)))
+  assert.ok(mutated.length > 0, 'the config selects no files to mutate')
+  const uncovered = mutated.filter((file) => !scopes.some((g) => path.posix.matchesGlob(file, g)))
+  assert.deepEqual(uncovered, [], `files no mutation shard covers: ${uncovered.join(', ')}`)
   assert.equal(mutation.strategy['fail-fast'], false)
   assert.ok(
     mutation.steps.some(
