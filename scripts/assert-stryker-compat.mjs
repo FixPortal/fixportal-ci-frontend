@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const packages = {
   'node_modules/@stryker-mutator/core': '10.1.1',
   'node_modules/@stryker-mutator/vitest-runner': '10.1.1',
-  'node_modules/vitest': '5.0.5',
+  'node_modules/vitest': '5.1.1',
 }
 const corePath = 'node_modules/@stryker-mutator/core'
 const runnerPath = 'node_modules/@stryker-mutator/vitest-runner'

@@ -17,7 +17,7 @@ const runnerPath = 'node_modules/@stryker-mutator/vitest-runner'
 const packages = {
   'node_modules/@stryker-mutator/core': '10.1.1',
   [runnerPath]: '10.1.1',
-  'node_modules/vitest': '5.0.5',
+  'node_modules/vitest': '5.1.1',
 }
 const owned = []
 afterEach(() => {
@@ -58,7 +58,7 @@ describe('guarded installed runner compatibility', () => {
     const { root } = fixture()
     const shadow = path.join(root, runnerPath, 'node_modules/vitest')
     fs.mkdirSync(shadow, { recursive: true })
-    fs.writeFileSync(path.join(shadow, 'package.json'), '{"version":"5.0.5"}')
+    fs.writeFileSync(path.join(shadow, 'package.json'), '{"version":"5.1.1"}')
     assert.throws(() => ensureCompatibility(root), /Unexpected runner-local Vitest resolution/)
   })
   for (const parent of ['.mutation-canary-tmp', 'reports'])
