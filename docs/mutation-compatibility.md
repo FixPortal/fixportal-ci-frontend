@@ -1,7 +1,7 @@
 # Stryker 10 / Vitest 5 compatibility guard
 
 The explicit `test:mutation` entrypoint validates the exact installed tuple
-(Stryker 10.1.1, Vitest 5.0.5), resolved from the root `node_modules` where npm
+(Stryker 10.1.1, Vitest 5.1.1), resolved from the root `node_modules` where npm
 hoists them. Unknown versions, shadow Vitest resolution and escaping paths fail
 closed. There is no installation hook, package acquisition or patching of
 `node_modules`.
