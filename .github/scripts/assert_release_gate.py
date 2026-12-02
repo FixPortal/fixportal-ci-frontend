@@ -116,8 +116,14 @@ def validate_tag_reachability(workflow):
     if not isinstance(steps, list):
         return ["parse-error: publish steps are not a YAML sequence"]
 
+    # Any line of any run body counts: a multiline step that publishes must not hide the boundary.
     publish_index = next(
-        (i for i, step in enumerate(steps) if isinstance(step, dict) and str(step.get("run", "")).strip().startswith("npm publish")),
+        (
+            i
+            for i, step in enumerate(steps)
+            if isinstance(step, dict)
+            and any(line.strip().startswith("npm publish") for line in str(step.get("run", "")).splitlines())
+        ),
         len(steps),
     )
     for step in steps[:publish_index]:
@@ -130,7 +136,9 @@ def validate_tag_reachability(workflow):
         if lines.count(REACHABILITY_CHECK) != 1 or REACHABILITY_FETCH not in lines:
             continue
         check = lines.index(REACHABILITY_CHECK)
-        if lines.index(REACHABILITY_FETCH) < check and REACHABILITY_REFUSAL in lines[check + 1 :]:
+        # The refusal branch may only echo before it fails: anything else (exit 0) is a bypass.
+        refusal = next((line for line in lines[check + 1 :] if not line.startswith("echo ")), None)
+        if lines.index(REACHABILITY_FETCH) < check and refusal == REACHABILITY_REFUSAL:
             return []
     return ["missing-tag-reachability: publish must refuse a tag whose commit is not reachable from main"]
 

@@ -316,6 +316,12 @@ class TagReachabilityTests(unittest.TestCase):
             "step made conditional": RELEASE_WORKFLOW.replace(step, step.replace("        run: |", "        if: always()\n        run: |")),
             "step tolerated": RELEASE_WORKFLOW.replace(step, step.replace("        run: |", "        continue-on-error: true\n        run: |")),
             "step moved after publish": RELEASE_WORKFLOW.replace(step, "") + step,
+            "step after an earlier multiline publish step": RELEASE_WORKFLOW.replace(
+                step,
+                "      - name: Early publish\n        run: |\n          set -e\n          npm publish --provenance -w @fix-portal/ci-frontend\n"
+                + step,
+            ),
+            "exit 0 before exit 1": RELEASE_WORKFLOW.replace(step, step.replace("            exit 1", "            exit 0\n            exit 1")),
         }
         for name, mutated in mutations.items():
             with self.subTest(mutation=name):
