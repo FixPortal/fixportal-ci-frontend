@@ -5,6 +5,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     css: false,
+    // ArchUnitTS builds the TypeScript graph on the first check; coverage or a
+    // contended host (W26-002) pushes that past the 5s default and a fixed 15s.
+    testTimeout: 60_000,
     // NOTE: `globals: true` is deliberately NOT set. Tests import { describe, it,
     // expect } from 'vitest' explicitly. This matters for ArchUnitTS -- see
     // architecture.archunit.ts for why the no-globals choice drives the wrapper.
