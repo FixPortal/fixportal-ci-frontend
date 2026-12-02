@@ -2,6 +2,7 @@
 """Fail unless the npm publish step is dominated by the complete release gate."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -107,6 +108,11 @@ REACHABILITY_CHECK = 'if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
 REACHABILITY_REFUSAL = "exit 1"
 
 
+def _is_plain_echo(line):
+    # An echo may not chain or substitute another command (; & | backtick $( ).
+    return line.startswith("echo ") and not re.search(r"[;&|`]|\$\(", line)
+
+
 def validate_tag_reachability(workflow):
     try:
         document = yaml.safe_load(workflow)
@@ -137,7 +143,7 @@ def validate_tag_reachability(workflow):
             continue
         check = lines.index(REACHABILITY_CHECK)
         # The refusal branch may only echo before it fails: anything else (exit 0) is a bypass.
-        refusal = next((line for line in lines[check + 1 :] if not line.startswith("echo ")), None)
+        refusal = next((line for line in lines[check + 1 :] if not _is_plain_echo(line)), None)
         if lines.index(REACHABILITY_FETCH) < check and refusal == REACHABILITY_REFUSAL:
             return []
     return ["missing-tag-reachability: publish must refuse a tag whose commit is not reachable from main"]
