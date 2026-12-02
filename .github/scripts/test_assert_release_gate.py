@@ -321,6 +321,17 @@ class TagReachabilityTests(unittest.TestCase):
                 "      - name: Early publish\n        run: |\n          set -e\n          npm publish --provenance -w @fix-portal/ci-frontend\n"
                 + step,
             ),
+            **{
+                f"echo line carrying {label}": RELEASE_WORKFLOW.replace(step, step.replace('released."', 'released."' + suffix))
+                for label, suffix in (
+                    ("semicolon", "; exit 0"),
+                    ("and-and", " && exit 0"),
+                    ("or-or", " || exit 0"),
+                    ("pipe", " | exit 0"),
+                    ("command substitution", " $(exit 0)"),
+                    ("backtick", " `exit 0`"),
+                )
+            },
             "exit 0 before exit 1": RELEASE_WORKFLOW.replace(step, step.replace("            exit 1", "            exit 0\n            exit 1")),
         }
         for name, mutated in mutations.items():
