@@ -38,9 +38,6 @@ import { projectFiles } from './architecture.archunit'
 // Vitest runs with cwd = packages/ci-frontend, so this resolves to the lib's own
 // tsconfig (include: ["src"]).
 const TS_CONFIG = 'tsconfig.json'
-// ArchUnitTS builds the TypeScript graph on the first check; V8 coverage can make
-// that cold operation exceed Vitest's default 5 seconds.
-const ARCHITECTURE_TEST_TIMEOUT_MS = 15_000
 
 // Test files legitimately reach across layers (a component test imports the
 // component under test, a provider, etc.), so layering rules exclude them.
@@ -73,50 +70,38 @@ const FORBIDDEN_EDGES: readonly {
 
 describe('architecture / layer isolation', () => {
   for (const edge of FORBIDDEN_EDGES) {
-    it(
-      `${edge.from} must not depend on ${edge.to}`,
-      async () => {
-        const violations = await projectFiles(TS_CONFIG)
-          .inFolder(edge.fromGlob, EXCEPT_TESTS)
-          .shouldNot()
-          .dependOnFiles()
-          .inFolder(edge.toGlob)
-          .check()
-        expect(violations).toEqual([])
-      },
-      ARCHITECTURE_TEST_TIMEOUT_MS,
-    )
+    it(`${edge.from} must not depend on ${edge.to}`, async () => {
+      const violations = await projectFiles(TS_CONFIG)
+        .inFolder(edge.fromGlob, EXCEPT_TESTS)
+        .shouldNot()
+        .dependOnFiles()
+        .inFolder(edge.toGlob)
+        .check()
+      expect(violations).toEqual([])
+    })
   }
 
   // components are context-free: only pages/hooks may touch the React contexts.
   // The contexts live at src root (CiAdminContext.tsx / CiConfigContext.tsx), so
   // this targets them by filename rather than folder.
-  it(
-    'components must not depend on React contexts',
-    async () => {
-      const violations = await projectFiles(TS_CONFIG)
-        .inFolder('**/components/**', EXCEPT_TESTS)
-        .shouldNot()
-        .dependOnFiles()
-        .withName('*Context.tsx')
-        .check()
-      expect(violations).toEqual([])
-    },
-    ARCHITECTURE_TEST_TIMEOUT_MS,
-  )
+  it('components must not depend on React contexts', async () => {
+    const violations = await projectFiles(TS_CONFIG)
+      .inFolder('**/components/**', EXCEPT_TESTS)
+      .shouldNot()
+      .dependOnFiles()
+      .withName('*Context.tsx')
+      .check()
+    expect(violations).toEqual([])
+  })
 })
 
 describe('architecture / cycles', () => {
-  it(
-    'the whole src tree is free of import cycles',
-    async () => {
-      const violations = await projectFiles(TS_CONFIG)
-        .inFolder('**/src/**')
-        .should()
-        .haveNoCycles()
-        .check()
-      expect(violations).toEqual([])
-    },
-    ARCHITECTURE_TEST_TIMEOUT_MS,
-  )
+  it('the whole src tree is free of import cycles', async () => {
+    const violations = await projectFiles(TS_CONFIG)
+      .inFolder('**/src/**')
+      .should()
+      .haveNoCycles()
+      .check()
+    expect(violations).toEqual([])
+  })
 })
