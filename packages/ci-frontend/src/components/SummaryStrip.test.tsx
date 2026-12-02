@@ -1,8 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { SummaryStrip } from './SummaryStrip'
 import type { CiTrendBucket, MergedPr } from '../api/types'
 import type { OpenPr } from '../lib/flattenOpenPrs'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('SummaryStrip No-CI tone', () => {
   it('gives a non-zero No-CI count its own "no-ci" tone (not amber alert)', () => {
@@ -157,6 +161,8 @@ describe('SummaryStrip last-merged', () => {
   })
 
   it('shows the merged age on the label and the repo/PR on its own line', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-05-28T17:00:00Z'))
     render(
       <SummaryStrip
         summary={[{ key: 'open-prs', count: 1 }]}
@@ -164,7 +170,7 @@ describe('SummaryStrip last-merged', () => {
         lastMerged={merged}
       />,
     )
-    expect(screen.getByText(/^\(.+\)$/, { selector: '.summary-panel__q-age' })).toBeInTheDocument()
+    expect(screen.getByText('(2h ago)', { selector: '.summary-panel__q-age' })).toBeInTheDocument()
     expect(screen.getByText('fixportal-engine #88')).toBeInTheDocument()
   })
 
@@ -250,5 +256,75 @@ describe('SummaryStrip deploys-running', () => {
     )
     const item = screen.getByText('Deploys running').closest('.summary__item')
     expect(item?.getAttribute('data-tone')).toBe('run')
+  })
+})
+
+describe('SummaryStrip tones, disabled open-PRs and panel visibility', () => {
+  it.each([
+    ['failing', 'fail'],
+    ['deploys-failing', 'fail'],
+    ['packages-failing', 'fail'],
+    ['running', 'run'],
+    ['deploys-running', 'run'],
+    ['open-prs', 'review'],
+    ['repos', 'ok'],
+  ])('gives a non-zero %s count the %s tone', (key, tone) => {
+    render(<SummaryStrip summary={[{ key, count: 3 }]} onOpenPrs={() => {}} lastMerged={null} />)
+    expect(document.querySelector(`[data-key="${key}"]`)).toHaveAttribute('data-tone', tone)
+  })
+
+  it('disables the open-PRs button at zero and enables it above zero', () => {
+    const { rerender } = render(
+      <SummaryStrip
+        summary={[{ key: 'open-prs', count: 0 }]}
+        onOpenPrs={() => {}}
+        lastMerged={null}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '0Open PRs' })).toBeDisabled()
+    rerender(
+      <SummaryStrip
+        summary={[{ key: 'open-prs', count: 2 }]}
+        onOpenPrs={() => {}}
+        lastMerged={null}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '2Open PRs' })).toBeEnabled()
+  })
+
+  it('hides a panel whose keys are all absent from the summary', () => {
+    render(
+      <SummaryStrip
+        summary={[{ key: 'repos', count: 1 }]}
+        onOpenPrs={() => {}}
+        lastMerged={null}
+      />,
+    )
+    expect(screen.getByText('Inventory')).toBeInTheDocument()
+    expect(screen.queryByText('Review')).not.toBeInTheDocument()
+    expect(screen.queryByText('CI status')).not.toBeInTheDocument()
+  })
+
+  it('formats nloc counts compactly and leaves other counts as plain numbers', () => {
+    render(
+      <SummaryStrip
+        summary={[
+          { key: 'nloc-fixportal', count: 12345 },
+          { key: 'nloc-quickfixn', count: 980 },
+          { key: 'repos', count: 12345 },
+        ]}
+        onOpenPrs={() => {}}
+        lastMerged={null}
+      />,
+    )
+    expect(document.querySelector('[data-key="nloc-fixportal"] .summary__count')).toHaveTextContent(
+      /^12\.3k$/,
+    )
+    expect(document.querySelector('[data-key="nloc-quickfixn"] .summary__count')).toHaveTextContent(
+      /^980$/,
+    )
+    expect(document.querySelector('[data-key="repos"] .summary__count')).toHaveTextContent(
+      /^12345$/,
+    )
   })
 })

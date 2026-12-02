@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { RepositorySnapshot } from '../api/types'
 import { computeSummary, withNlocAvailability } from './computeSummary'
-import type { SummaryCount } from '../api/types'
+import type { SignalState, SummaryCount } from '../api/types'
 
 function repo(over: Partial<RepositorySnapshot> = {}): RepositorySnapshot {
   return {
@@ -121,6 +121,36 @@ describe('computeSummary', () => {
     expect(count(s, 'packages-failing')).toBe(1)
   })
 
+  it('counts running workflows, running deploys and non-zero deploy and package totals across repos', () => {
+    const wf = (state: SignalState) => ({ state, name: 'ci', file: 'ci.yml', lastRun: null })
+    const dp = (state: SignalState) => ({
+      state,
+      workflow: 'cd',
+      name: 'prod',
+      htmlUrl: 'u',
+      updatedAt: '',
+    })
+    const a = repo({
+      name: 'a',
+      workflows: [wf('running'), wf('success')],
+      deploys: [dp('running'), dp('success')],
+      packages: [dp('success')],
+    })
+    const b = repo({
+      name: 'b',
+      workflows: [wf('running')],
+      deploys: [dp('failure')],
+      packages: [dp('failure'), dp('success')],
+    })
+    const s = computeSummary([a, b])
+    expect(count(s, 'workflows')).toBe(3)
+    expect(count(s, 'running')).toBe(2)
+    expect(count(s, 'deploys')).toBe(3)
+    expect(count(s, 'deploys-running')).toBe(1)
+    expect(count(s, 'deploys-failing')).toBe(1)
+    expect(count(s, 'packages')).toBe(3)
+    expect(count(s, 'packages-failing')).toBe(1)
+  })
   it('marks an nloc bucket unavailable when every contributing repo lacks metrics', () => {
     // CIF-002: a failed metrics scan must not render as a measured zero.
     const s = computeSummary([repo(), repo({ name: 'fixportal-quickfixn' })])

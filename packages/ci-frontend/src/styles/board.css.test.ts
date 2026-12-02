@@ -25,11 +25,18 @@ const here = import.meta.url
 const cssPath = fileURLToPath(new URL('./board.css', here))
 const css: string = readFileSync(cssPath, 'utf-8')
 
+// A selector counts as defined only when it opens a rule. A bare substring match is
+// satisfied by a comment or a longer class name that merely mentions it.
+const code = css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
+function definesRule(selector: string): boolean {
+  const escaped = selector.replaceAll(/[.\\$()[\]]/g, String.raw`\$&`)
+  return new RegExp(`(?:^|[}\\s,])${escaped}(?![\\w-])[^{};]*\\{`).test(code)
+}
 describe('board.css review pill selectors', () => {
   it.each(['clean', 'outstanding', 'pending', 'disabled', 'unknown'])(
     'defines .chip--review-%s',
     (state) => {
-      expect(css).toContain(`.chip--review-${state}`)
+      expect(definesRule(`.chip--review-${state}`)).toBe(true)
     },
   )
 
@@ -112,7 +119,7 @@ describe('board.css merge affordances', () => {
   it.each(['.repo-prs__merge-all', '.repo-prs__merge-error', '.pr-card__merge-error'])(
     'defines %s',
     (selector) => {
-      expect(css).toContain(selector)
+      expect(definesRule(selector)).toBe(true)
     },
   )
 })

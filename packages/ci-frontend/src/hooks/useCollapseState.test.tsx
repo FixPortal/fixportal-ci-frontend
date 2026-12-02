@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { CiConfigProvider } from '../CiConfigContext'
 import { useCollapseState } from './useCollapseState'
 
 describe('useCollapseState', () => {
@@ -94,5 +96,36 @@ describe('useCollapseState', () => {
     const { result } = renderHook(() => useCollapseState())
     expect(result.current.isCollapsed('x')).toBe(true)
     expect(result.current.isCollapsed('42')).toBe(false)
+  })
+
+  it('resumes persisting after a failed initial read once the user changes something', () => {
+    localStorage.setItem('ci-dashboard:collapsed', JSON.stringify(['x']))
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage denied')
+    })
+    const { result } = renderHook(() => useCollapseState())
+    getItem.mockRestore()
+    act(() => {
+      result.current.toggle('a')
+    })
+    expect(localStorage.getItem('ci-dashboard:collapsed')).toBe(JSON.stringify(['a']))
+  })
+
+  it('keeps two namespaced boards on separate storage keys', () => {
+    const wrapperFor =
+      (storageNamespace: string) =>
+      ({ children }: { children: ReactNode }) => (
+        <CiConfigProvider value={{ apiBase: '', storageNamespace }}>{children}</CiConfigProvider>
+      )
+    const a = renderHook(() => useCollapseState(), { wrapper: wrapperFor('a') })
+    const b = renderHook(() => useCollapseState(), { wrapper: wrapperFor('b') })
+    act(() => {
+      a.result.current.toggle('repo')
+    })
+    expect(a.result.current.isCollapsed('repo')).toBe(true)
+    expect(b.result.current.isCollapsed('repo')).toBe(false)
+    expect(localStorage.getItem('ci-dashboard:collapsed:a')).toBe(JSON.stringify(['repo']))
+    expect(localStorage.getItem('ci-dashboard:collapsed:b')).toBeNull()
+    expect(localStorage.getItem('ci-dashboard:collapsed')).toBeNull()
   })
 })

@@ -356,3 +356,77 @@ test.each(
   )
   expect(() => parseDashboardSnapshot(candidate)).not.toThrow()
 })
+
+type Mutable = Record<string, unknown>
+
+// Required string fields, as [json path of the owning object, key]. Missing the key must
+// name that exact path, so a dropped validator cannot hide behind another one.
+const requiredStrings: [string, string][] = [
+  ['$.repositories[0].workflows[0].lastRun', 'htmlUrl'],
+  ['$.repositories[0].workflows[0].lastRun', 'title'],
+  ['$.repositories[0].workflows[0].lastRun', 'updatedAt'],
+  ['$.repositories[0].pullRequests[0]', 'htmlUrl'],
+  ['$.repositories[0].pullRequests[0]', 'createdAt'],
+  ['$.repositories[0].pullRequests[0]', 'author'],
+  ['$.repositories[0].metrics', 'computedAt'],
+  ['$.repositories[0].lastMergedPr', 'mergedAt'],
+  ['$', 'refreshedAt'],
+]
+
+function owner(root: Mutable, path: string): Mutable {
+  const steps = path === '$' ? [] : path.slice(2).split('.')
+  let node: unknown = root
+  for (const step of steps) {
+    const match = /^(\w+)(?:\[(\d+)\])?$/.exec(step)!
+    node = (node as Mutable)[match[1]!]
+    if (match[2] !== undefined) node = (node as unknown[])[Number(match[2])]
+  }
+  return node as Mutable
+}
+
+test.each(requiredStrings)('rejects %s without a string %s', (path, key) => {
+  for (const absent of ['missing', 'number'] as const) {
+    const malformed = structuredClone(snapshot)
+    const target = owner(malformed, path)
+    if (absent === 'missing') Reflect.deleteProperty(target, key)
+    else target[key] = 7
+    expect(() => parseDashboardSnapshot(malformed)).toThrow(
+      `Invalid dashboard snapshot at ${path === '$' ? '$' : path}.${key}: expected string`,
+    )
+  }
+})
+
+test.each(['metrics', 'deploys', 'packages'] as const)(
+  'requires repository %s to be present: absent is rejected, null is accepted',
+  (field) => {
+    const withNull = structuredClone(snapshot)
+    ;(withNull.repositories[0] as unknown as Mutable)[field] = null
+    expect(parseDashboardSnapshot(withNull)).toBe(withNull)
+
+    const absent = structuredClone(snapshot)
+    Reflect.deleteProperty(absent.repositories[0] as unknown as Mutable, field)
+    expect(() => parseDashboardSnapshot(absent)).toThrow(
+      `Invalid dashboard snapshot at $.repositories[0].${field}`,
+    )
+  },
+)
+
+test('requires workflow lastRun to be present: absent is rejected, null is accepted', () => {
+  const withNull = structuredClone(snapshot)
+  withNull.repositories[0]!.workflows[0]!.lastRun = null as never
+  expect(parseDashboardSnapshot(withNull)).toBe(withNull)
+
+  const absent = structuredClone(snapshot)
+  Reflect.deleteProperty(absent.repositories[0]!.workflows[0]!, 'lastRun')
+  expect(() => parseDashboardSnapshot(absent)).toThrow(
+    'Invalid dashboard snapshot at $.repositories[0].workflows[0].lastRun',
+  )
+})
+
+test('accepts unknown fields nested inside validated objects', () => {
+  const extended = structuredClone(snapshot)
+  ;(extended.repositories[0] as unknown as Mutable)['future'] = 1
+  ;(extended.repositories[0]!.workflows[0]!.lastRun as unknown as Mutable)['future'] = 1
+  ;(extended.repositories[0]!.pullRequests[0] as unknown as Mutable)['future'] = 1
+  expect(parseDashboardSnapshot(extended)).toBe(extended)
+})

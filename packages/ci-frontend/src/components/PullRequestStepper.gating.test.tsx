@@ -30,3 +30,11 @@ test('hides the prev/next nav when there is a single PR', () => {
   expect(screen.queryByRole('button', { name: /next/i })).toBeNull()
   expect(screen.queryByRole('button', { name: /prev/i })).toBeNull()
 })
+
+test('renders no anchor for a hostile htmlUrl and falls back to static text', () => {
+  const hostile = [{ ...prs[0]!, htmlUrl: 'javascript:alert(1)' }]
+  const { container } = render(<PullRequestStepper prs={hostile} onClose={() => {}} />)
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(container.querySelector('a[href^="javascript:"]')).toBeNull()
+  expect(screen.getByText('Open on GitHub')).toHaveClass('pr-card__gh--static')
+})

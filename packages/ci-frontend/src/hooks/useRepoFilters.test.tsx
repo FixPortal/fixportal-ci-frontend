@@ -170,4 +170,50 @@ describe('useRepoFilters', () => {
     expect([...result.current.filters.visibility]).toEqual(['public'])
     expect([...result.current.filters.ciStatus]).toEqual(['running', 'failing'])
   })
+
+  it('resumes persisting after a failed initial read once the user changes something', () => {
+    localStorage.setItem(KEY, JSON.stringify({ search: 'kept' }))
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage denied')
+    })
+    const { result } = renderHook(() => useRepoFilters())
+    getItem.mockRestore()
+    act(() => {
+      result.current.setSearch('fresh')
+    })
+    expect((JSON.parse(localStorage.getItem(KEY)!) as { search: string }).search).toBe('fresh')
+  })
+
+  it('isolates the filters of two namespaced boards', () => {
+    const a = renderHook(() => useRepoFilters(), { wrapper: nsWrapper('a') })
+    const b = renderHook(() => useRepoFilters(), { wrapper: nsWrapper('b') })
+    act(() => {
+      a.result.current.setSearch('only-a')
+    })
+    expect(b.result.current.filters.search).toBe('')
+    expect(localStorage.getItem(`${KEY}:b`)).toBeNull()
+    expect((JSON.parse(localStorage.getItem(`${KEY}:a`)!) as { search: string }).search).toBe(
+      'only-a',
+    )
+  })
+
+  it('ignores persisted values of the wrong type', () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ search: 5, hasOpenPrs: 'yes', readyToMerge: 1, visibility: 'private' }),
+    )
+    const { result } = renderHook(() => useRepoFilters())
+    expect(result.current.filters.search).toBe('')
+    expect(result.current.filters.hasOpenPrs).toBe(false)
+    expect(result.current.filters.readyToMerge).toBe(false)
+    expect(result.current.filters.visibility.size).toBe(0)
+    expect(result.current.isActive).toBe(false)
+  })
+
+  it.each(['null', '5', '"text"', '[]'])('falls back to defaults for non-object JSON %s', (raw) => {
+    localStorage.setItem(KEY, raw)
+    const { result } = renderHook(() => useRepoFilters())
+    expect(result.current.isActive).toBe(false)
+    expect(result.current.filters.search).toBe('')
+  })
 })
