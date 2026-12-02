@@ -117,3 +117,37 @@ test('wraps the PR link and its pills in a shared line element', () => {
   expect(line?.querySelector('a')).not.toBeNull()
   expect(line?.querySelector('.review-pills')).not.toBeNull()
 })
+
+const prMergeStub = (merged: string[]) =>
+  ({
+    merged: new Set(merged),
+    receipts: new Set<string>(),
+    merging: new Set<string>(),
+    errors: new Map<string, string>(),
+    mergeOne: () => Promise.resolve(),
+    mergeAll: () => Promise.resolve(),
+    dismissError: () => {},
+  }) as never
+
+test.each([
+  [1, '1 open PR'],
+  [2, '2 open PRs'],
+])('counts %i open PR(s) with the right singular or plural', (count, text) => {
+  const many = Array.from({ length: count }, (_, i) => ({ ...prs[0]!, number: i + 1 }))
+  render(<PullRequestList pullRequests={many} repoName="x/y" />)
+  expect(screen.getByText(text)).toBeInTheDocument()
+})
+
+test('excludes locally merged PRs from the open count', () => {
+  const two = [prs[0]!, { ...prs[0]!, number: 8 }]
+  render(<PullRequestList pullRequests={two} repoName="x/y" merge={prMergeStub(['x/y#8'])} />)
+  expect(screen.getByText('1 open PR')).toBeInTheDocument()
+})
+
+test('marks a draft PR row and says draft in its meta line', () => {
+  const { container } = render(
+    <PullRequestList pullRequests={[{ ...prs[0]!, isDraft: true }]} repoName="x/y" />,
+  )
+  expect(container.querySelector('li')).toHaveClass('repo-prs__item--draft')
+  expect(screen.getByText(/· draft$/)).toBeInTheDocument()
+})

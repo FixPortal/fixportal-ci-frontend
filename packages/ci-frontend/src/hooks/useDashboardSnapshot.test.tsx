@@ -469,4 +469,33 @@ describe('useDashboardSnapshot polling', () => {
     })
     expect(result.current.data?.org).toBe('org-2')
   })
+
+  it('separates two boards that share one fetcher only by their explicit cache keys', async () => {
+    // One fetcher identity for both boards: the fetcher cannot tell the rows apart, so
+    // only snapshotCacheKey can. Ignoring it collapses them into a single cache row.
+    const client = new QueryClient()
+    const sharedFetcher = vi.fn(async () => snapshotFor('shared'))
+    const boardA = renderHook(() => useDashboardSnapshot(), {
+      wrapper: wrapperFor(client, {
+        apiBase: '',
+        snapshotFetcher: sharedFetcher,
+        snapshotCacheKey: 'board-a',
+      }),
+    })
+    const boardB = renderHook(() => useDashboardSnapshot(), {
+      wrapper: wrapperFor(client, {
+        apiBase: '',
+        snapshotFetcher: sharedFetcher,
+        snapshotCacheKey: 'board-b',
+      }),
+    })
+    await waitFor(() => {
+      expect(boardA.result.current.data).not.toBeUndefined()
+    })
+    await waitFor(() => {
+      expect(boardB.result.current.data).not.toBeUndefined()
+    })
+    expect(sharedFetcher).toHaveBeenCalledTimes(2)
+    expect(client.getQueryCache().findAll({ queryKey: ['dashboard-snapshot'] })).toHaveLength(2)
+  })
 })

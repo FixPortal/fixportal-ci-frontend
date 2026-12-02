@@ -473,3 +473,136 @@ test('mergeAll excludes a PR owned elsewhere even when it sits after the failing
   )
   expect(result.current.errors.get('repo-a')).toBe('Merged 0 of 1; failed on #9: not mergeable')
 })
+
+test('a mergeOne success that lands after an organisation change is discarded', async () => {
+  let resolve!: (result: MergeResult) => void
+  const mergeFetcher = vi.fn().mockImplementation(
+    () =>
+      new Promise<MergeResult>((r) => {
+        resolve = r
+      }),
+  )
+  const { wrapper, invalidateSpy } = wrapperWith(mergeFetcher)
+  const { result, rerender } = renderHook(({ org }) => usePrMerge(org), {
+    initialProps: { org: 'org-a' },
+    wrapper,
+  })
+  let merge!: Promise<void>
+  act(() => {
+    merge = result.current.mergeOne('repo-a', 7, 'sha-7')
+  })
+  rerender({ org: 'org-b' })
+  await act(async () => {
+    resolve(ok)
+    await merge
+  })
+  expect(result.current.merged.size).toBe(0)
+  expect(result.current.receipts.size).toBe(0)
+  expect(invalidateSpy).not.toHaveBeenCalled()
+})
+
+test('a mergeOne rejection that lands after an organisation change surfaces no error', async () => {
+  let reject!: (error: Error) => void
+  const mergeFetcher = vi.fn().mockImplementation(
+    () =>
+      new Promise<MergeResult>((_resolve, r) => {
+        reject = r
+      }),
+  )
+  const { wrapper } = wrapperWith(mergeFetcher)
+  const { result, rerender } = renderHook(({ org }) => usePrMerge(org), {
+    initialProps: { org: 'org-a' },
+    wrapper,
+  })
+  let merge!: Promise<void>
+  act(() => {
+    merge = result.current.mergeOne('repo-a', 7, 'sha-7')
+  })
+  rerender({ org: 'org-b' })
+  await act(async () => {
+    reject(new Error('old organisation exploded'))
+    await merge
+  })
+  expect(result.current.errors.size).toBe(0)
+})
+
+test('a second mergeAll on a repo whose queue is already running does nothing', async () => {
+  let resolve!: (result: MergeResult) => void
+  const mergeFetcher = vi.fn().mockImplementation(
+    () =>
+      new Promise<MergeResult>((r) => {
+        resolve = r
+      }),
+  )
+  const { wrapper, invalidateSpy } = wrapperWith(mergeFetcher)
+  const { result } = renderHook(() => usePrMerge(), { wrapper })
+  const prs = [{ number: 7, headSha: 'sha-7' }]
+  let first!: Promise<void>
+  act(() => {
+    first = result.current.mergeAll('repo-a', prs)
+  })
+  await act(() => result.current.mergeAll('repo-a', prs))
+  expect(mergeFetcher).toHaveBeenCalledTimes(1)
+  expect(invalidateSpy).not.toHaveBeenCalled()
+  await act(async () => {
+    resolve(ok)
+    await first
+  })
+  expect(mergeFetcher).toHaveBeenCalledTimes(1)
+  expect(invalidateSpy).toHaveBeenCalledTimes(1)
+})
+
+test('a merge invalidates the same query prefix the snapshot hook reads under', async () => {
+  const client = new QueryClient()
+  const calls: unknown[] = []
+  client.setQueryData(['dashboard-snapshot', 'https://x.example/api/dashboard/snapshot'], {
+    org: 'o',
+  })
+  const original = client.invalidateQueries.bind(client)
+  client.invalidateQueries = ((filters: { queryKey: unknown[] }) => {
+    calls.push(filters.queryKey)
+    return original(filters)
+  }) as typeof client.invalidateQueries
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <CiConfigProvider value={{ apiBase: '', mergeFetcher: () => Promise.resolve(ok) }}>
+        {children}
+      </CiConfigProvider>
+    </QueryClientProvider>
+  )
+  const { result } = renderHook(() => usePrMerge(), { wrapper })
+  await act(() => result.current.mergeOne('repo-a', 7, 'sha-7'))
+  expect(calls).toEqual([['dashboard-snapshot']])
+  expect(
+    client.getQueryState(['dashboard-snapshot', 'https://x.example/api/dashboard/snapshot'])
+      ?.isInvalidated,
+  ).toBe(true)
+})
+test('without a mergeFetcher mergeOne POSTs the repo, pull number and head sha to apiBase + /api/dashboard/merge', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify({ merged: true, sha: 's' }), { status: 200 }))
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <CiConfigProvider value={{ apiBase: 'https://x.example/' }}>{children}</CiConfigProvider>
+      </QueryClientProvider>
+    )
+    const { result } = renderHook(() => usePrMerge(), { wrapper })
+    await act(() => result.current.mergeOne('repo-a', 7, 'sha-7'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://x.example/api/dashboard/merge')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body as string)).toEqual({
+      repo: 'repo-a',
+      pullNumber: 7,
+      headSha: 'sha-7',
+    })
+    expect(result.current.errors.size).toBe(0)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

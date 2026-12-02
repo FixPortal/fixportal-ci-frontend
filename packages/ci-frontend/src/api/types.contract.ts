@@ -1,7 +1,8 @@
 import type { DashboardSnapshot } from './types'
 
-// Compile-only nullability intent; runtime wire behavior is covered by backendContract.contract.ts.
-const _contract = {
+// Nullability intent, checked at compile time here and parsed at runtime by types.contract.test.ts.
+// Wire behavior against the real backend is covered by backendContract.contract.ts.
+export const nullableWireContract = {
   refreshedAt: '2026-07-16T10:00:00Z',
   org: 'FixPortal',
   repositories: [
@@ -51,4 +52,4 @@ const _contract = {
   ],
 } satisfies DashboardSnapshot
 
-export type NullableWireContract = typeof _contract
+export type NullableWireContract = typeof nullableWireContract

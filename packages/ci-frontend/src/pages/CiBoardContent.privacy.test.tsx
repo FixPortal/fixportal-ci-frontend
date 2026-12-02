@@ -8,7 +8,7 @@ import { CiConfigProvider } from '../CiConfigContext'
 import * as snapshotHook from '../hooks/useDashboardSnapshot'
 import { CiBoardContent } from './CiBoardContent'
 
-// Confidentiality filter at CiBoardContent.tsx:129 — repos.filter(r => !r.private)
+// Confidentiality filter at CiBoardContent.tsx:169 — repos.filter(r => !r.private)
 // for a non-admin viewer. The server is the primary enforcement point; this is the
 // client-side backstop.
 const snapshot: DashboardSnapshot = {

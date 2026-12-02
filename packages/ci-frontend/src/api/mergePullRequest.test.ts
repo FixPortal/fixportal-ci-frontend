@@ -78,3 +78,17 @@ test.each([null, {}, { merged: false }])(
     expect(result).toEqual({ ok: false, status: 200, message: 'Invalid merge response' })
   },
 )
+
+test('sends a JSON content-type header with the POST', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { merged: true, sha: 's' }))
+  vi.stubGlobal('fetch', fetchMock)
+  await mergePullRequest('/api/dashboard/merge', 'x', 1, 'sha')
+  const init = fetchMock.mock.calls[0]![1] as { headers: Record<string, string> }
+  expect(init.headers).toEqual({ 'content-type': 'application/json' })
+})
+
+test('a 200 with merged:true and no sha still succeeds with an empty sha', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { merged: true })))
+  const result = await mergePullRequest('/api/dashboard/merge', 'x', 1, 'sha')
+  expect(result).toEqual({ ok: true, sha: '' })
+})

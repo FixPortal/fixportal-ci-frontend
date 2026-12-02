@@ -59,6 +59,45 @@ describe('failedRunsInBucket', () => {
     expect(new Set(found.map((f) => f.key)).size).toBe(2)
   })
 
+  it('counts timed_out as failed, includes the bucket start and excludes the next hour start', () => {
+    const wf = {
+      name: 'CI',
+      file: 'ci.yml',
+      state: 'failure',
+      lastRun: run('timed_out', '2026-10-18T10:00:00Z', 'https://x/start'),
+      recentRuns: [
+        run('failure', '2026-10-18T11:00:00Z', 'https://x/next'),
+        run('cancelled', '2026-10-18T10:20:00Z', 'https://x/cancelled'),
+      ],
+    }
+    const found = failedRunsInBucket(
+      [{ name: 'repo-c', workflows: [wf] }] as unknown as RepositorySnapshot[],
+      '2026-10-18T10:00:00Z',
+    )
+    expect(found.map((f) => f.run.htmlUrl)).toEqual(['https://x/start'])
+  })
+
+  it('orders several failures newest first', () => {
+    const wf = {
+      name: 'CI',
+      file: 'ci.yml',
+      state: 'failure',
+      lastRun: run('failure', '2026-10-18T10:10:00Z', 'https://x/old'),
+      recentRuns: [
+        run('failure', '2026-10-18T10:50:00Z', 'https://x/new'),
+        run('failure', '2026-10-18T10:30:00Z', 'https://x/mid'),
+      ],
+    }
+    const found = failedRunsInBucket(
+      [{ name: 'repo-d', workflows: [wf] }] as unknown as RepositorySnapshot[],
+      '2026-10-18T10:00:00Z',
+    )
+    expect(found.map((f) => f.run.htmlUrl)).toEqual([
+      'https://x/new',
+      'https://x/mid',
+      'https://x/old',
+    ])
+  })
   it('returns nothing for an unparseable bucket', () => {
     expect(failedRunsInBucket(repos, 'nope')).toEqual([])
   })

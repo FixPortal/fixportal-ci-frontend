@@ -102,4 +102,37 @@ describe('CiWeatherBar', () => {
     fireEvent.click(getByRole('button', { name: /failing/i }))
     expect(getByRole('region', { name: 'Failed CI runs' })).toHaveTextContent('Release · main')
   })
+
+  it('does not link a failed run whose htmlUrl is hostile', () => {
+    const repositories = [
+      {
+        name: 'repo-c',
+        workflows: [
+          {
+            name: 'CI',
+            file: 'ci.yml',
+            state: 'failure',
+            lastRun: {
+              status: 'completed',
+              conclusion: 'failure',
+              htmlUrl: 'javascript:alert(1)',
+              title: 't',
+              runNumber: 3,
+              branch: 'main',
+              event: 'push',
+              updatedAt: new Date(Date.UTC(2026, 4, 30, 10, 20)).toISOString(),
+            },
+          },
+        ],
+      },
+    ] as unknown as RepositorySnapshot[]
+    const { getByRole, container } = render(
+      <CiWeatherBar trend={[bucket('failing', 10)]} repositories={repositories} />,
+    )
+    fireEvent.click(getByRole('button', { name: /failing/i }))
+    const popover = getByRole('region', { name: 'Failed CI runs' })
+    expect(within(popover).getByText('repo-c')).toBeInTheDocument()
+    expect(within(popover).queryByRole('link')).toBeNull()
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull()
+  })
 })
