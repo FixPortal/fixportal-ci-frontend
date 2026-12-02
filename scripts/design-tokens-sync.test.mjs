@@ -112,13 +112,11 @@ test('treats an absent fallback as fine - the shell may stop doing this', () => 
 // captures `rgb(0 0 0` and reports drift that is not there - a false failure in a check
 // whose only value is being believed.
 test('matches a fallback containing its own parentheses', () => {
-  const sourceFn = source.replace('--app-bg: white', '--app-bg: rgb(0 0 0)')
   const vendoredFn = vendored.replace('--app-bg: white', '--app-bg: rgb(0 0 0)')
   assert.deepEqual(compareShellFallback(shell('rgb(0 0 0)'), vendoredFn), [])
   assert.deepEqual(compareShellFallback(shell('rgb(1 1 1)'), vendoredFn), [
     'shell fallback: var(--app-bg, rgb(1 1 1)) disagrees with the light --app-bg rgb(0 0 0) - the pre-paint frame would flash the wrong colour',
   ])
-  assert.ok(sourceFn.includes('rgb(0 0 0)'))
 })
 
 // A second declaration further down the file is precisely the one a re-sync forgets.

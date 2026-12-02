@@ -14,6 +14,11 @@ import {
 } from './assert-stryker-compat.mjs'
 
 const runnerPath = 'node_modules/@stryker-mutator/vitest-runner'
+// boundedRun spawns process groups and the canary only runs on Linux CI; a symlink needs a privilege Windows withholds.
+const linuxOnly = { skip: process.platform === 'linux' ? false : 'requires Linux' }
+const symlinks = {
+  skip: process.platform === 'win32' ? 'symlink creation needs privilege on Windows' : false,
+}
 const packages = {
   'node_modules/@stryker-mutator/core': '10.1.1',
   [runnerPath]: '10.1.1',
@@ -62,7 +67,7 @@ describe('guarded installed runner compatibility', () => {
     assert.throws(() => ensureCompatibility(root), /Unexpected runner-local Vitest resolution/)
   })
   for (const parent of ['.mutation-canary-tmp', 'reports'])
-    it('rejects escaping output parent ' + parent, () => {
+    it('rejects escaping output parent ' + parent, symlinks, () => {
       const { root } = fixture()
       const outside = fs.mkdtempSync(
         path.join(fs.realpathSync(os.tmpdir()), 'owned-stryker-guard-'),
@@ -144,7 +149,7 @@ for (const [label, body, expected] of [
   ['nonzero', 'process.exitCode = 7', 7],
   ['signal', "process.kill(process.pid, 'SIGTERM')", 1],
 ]) {
-  it(`propagates actual full-run ${label} child exit`, async () => {
+  it(`propagates actual full-run ${label} child exit`, linuxOnly, async () => {
     const { root } = fixture()
     const cli = path.join(root, 'owned-cli.mjs')
     const driver = path.join(root, 'owned-driver.mjs')
@@ -179,18 +184,21 @@ it('ignores blank lines between actual observer events', () => {
   fs.writeFileSync(sink, '\n {"state":"fail"}\n \n{"state":"pass"}\n')
   assert.deepEqual(readObserverEvents(sink, root), [{ state: 'fail' }, { state: 'pass' }])
 })
-it('signals an over-cap child group once and preserves its first failure and cause', async () => {
-  const { root } = fixture()
-  const cli = path.join(root, 'owned-cli.mjs')
-  const driver = path.join(root, 'owned-driver.mjs')
-  fs.writeFileSync(
-    cli,
-    "process.stdout.write('x'.repeat(65536)); setInterval(() => process.stdout.write('x'.repeat(65536)), 1)",
-  )
-  const production = pathToFileURL(path.resolve('scripts/assert-stryker-compat.mjs')).href
-  fs.writeFileSync(
-    driver,
-    `import assert from 'node:assert/strict';
+it(
+  'signals an over-cap child group once and preserves its first failure and cause',
+  linuxOnly,
+  async () => {
+    const { root } = fixture()
+    const cli = path.join(root, 'owned-cli.mjs')
+    const driver = path.join(root, 'owned-driver.mjs')
+    fs.writeFileSync(
+      cli,
+      "process.stdout.write('x'.repeat(65536)); setInterval(() => process.stdout.write('x'.repeat(65536)), 1)",
+    )
+    const production = pathToFileURL(path.resolve('scripts/assert-stryker-compat.mjs')).href
+    fs.writeFileSync(
+      driver,
+      `import assert from 'node:assert/strict';
 import { boundedRun } from ${JSON.stringify(production)};
 const original = process.kill;
 let calls = 0;
@@ -209,7 +217,8 @@ try {
   assert.equal(calls, 1, 'owned group must be signalled once');
 } finally { process.kill = original; }
 `,
-  )
-  const result = await boundedRun([driver], process.cwd(), process.env, 5000)
-  assert.equal(result.code, 0, result.output.toString('utf8'))
-})
+    )
+    const result = await boundedRun([driver], process.cwd(), process.env, 5000)
+    assert.equal(result.code, 0, result.output.toString('utf8'))
+  },
+)

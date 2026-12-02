@@ -9,7 +9,10 @@ const root = process.cwd()
 const suffix = `${process.pid}-${Date.now()}`
 const image = `fixportal-ci-frontend-smoke:${suffix}`
 const containers = new Set()
-const startupError = 'Error: BACKEND_URL'
+const schemeError = 'BACKEND_URL must start with http:// or https://'
+const bareOriginError = 'BACKEND_URL must be a bare origin: no path, query, fragment, or userinfo'
+const hostCharsError = 'BACKEND_URL host contains characters outside [A-Za-z0-9._-]'
+const portRangeError = 'BACKEND_URL port must be between 1 and 65535'
 
 function run(command, args, { timeout = 480_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -55,7 +58,7 @@ async function removeContainer(name) {
   containers.delete(name)
 }
 
-async function assertInvalidStartup(label, value, expectedMessage = startupError) {
+async function assertInvalidStartup(label, value, expectedMessage) {
   const name = `ci-frontend-invalid-${label}-${suffix}`
   containers.add(name)
   const args = ['run', '--detach', '--name', name]
@@ -222,15 +225,27 @@ try {
   const paddedUpstreamPort = String(upstreamPort).padStart(6, '0')
   await mustRun('docker', ['build', '--tag', image, '.'])
 
-  await assertInvalidStartup('missing')
-  await assertInvalidStartup('trailing-slash', 'https://backend/')
-  await assertInvalidStartup('path', 'https://backend/path')
-  await assertInvalidStartup('scheme', 'ftp://backend')
-  await assertInvalidStartup('injection', 'http://backend; proxy_set_header X-Injected yes')
-  await assertInvalidStartup('port-empty', 'http://backend:')
-  await assertInvalidStartup('port-alpha', 'http://backend:not-a-port')
-  await assertInvalidStartup('port-zero', 'http://backend:0')
-  await assertInvalidStartup('port-too-high', 'http://backend:65536')
+  await assertInvalidStartup('missing', undefined, schemeError)
+  await assertInvalidStartup('trailing-slash', 'https://backend/', bareOriginError)
+  await assertInvalidStartup('path', 'https://backend/path', bareOriginError)
+  await assertInvalidStartup('scheme', 'ftp://backend', schemeError)
+  await assertInvalidStartup(
+    'injection',
+    'http://backend; proxy_set_header X-Injected yes',
+    hostCharsError,
+  )
+  await assertInvalidStartup(
+    'port-empty',
+    'http://backend:',
+    "BACKEND_URL has a trailing ':' but no port",
+  )
+  await assertInvalidStartup(
+    'port-alpha',
+    'http://backend:not-a-port',
+    'BACKEND_URL port must be numeric',
+  )
+  await assertInvalidStartup('port-zero', 'http://backend:0', portRangeError)
+  await assertInvalidStartup('port-too-high', 'http://backend:65536', portRangeError)
   // IPv6 is deliberately unsupported; the error must say so, not recite "bare origin".
   await assertInvalidStartup(
     'ipv6-bracketed',
