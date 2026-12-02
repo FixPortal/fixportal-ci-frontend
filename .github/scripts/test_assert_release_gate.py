@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
 import unittest
 
-from assert_release_gate import validate_release_dependency, validate_release_gate, validate_verify_gate
+from pathlib import Path
+
+from assert_release_gate import (
+    validate_release_dependency,
+    validate_release_gate,
+    validate_tag_reachability,
+    validate_verify_gate,
+)
+
+RELEASE_WORKFLOW = (Path(__file__).parents[1] / "workflows" / "release.yml").read_text(encoding="utf-8")
 
 
 REQUIRED_COMMANDS = (
@@ -286,6 +295,42 @@ class ReleaseGatePolicyTests(unittest.TestCase):
 
         self.assertEqual(len(findings), 1)
         self.assertTrue(findings[0].startswith("parse-error:"), findings)
+
+
+class TagReachabilityTests(unittest.TestCase):
+    def test_accepts_the_real_release_workflow(self):
+        self.assertEqual(validate_tag_reachability(RELEASE_WORKFLOW), [])
+
+    def test_rejects_a_neutered_or_missing_reachability_step(self):
+        step_start = RELEASE_WORKFLOW.index("      - name: Assert the tagged commit is reachable from main")
+        step_end = RELEASE_WORKFLOW.index("      - uses: actions/setup-node@v7")
+        step = RELEASE_WORKFLOW[step_start:step_end]
+        check = 'if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then'
+        mutations = {
+            "step deleted": RELEASE_WORKFLOW.replace(step, ""),
+            "run replaced by exit 0": RELEASE_WORKFLOW.replace(step, "      - name: Assert\n        run: exit 0\n"),
+            "ancestor call removed": RELEASE_WORKFLOW.replace(step, step.replace(check, "if false; then")),
+            "operands swapped": RELEASE_WORKFLOW.replace(step, step.replace(check, 'if ! git merge-base --is-ancestor FETCH_HEAD "$GITHUB_SHA"; then')),
+            "failure made non-fatal": RELEASE_WORKFLOW.replace(step, step.replace("exit 1", "exit 0")),
+            "fetch removed": RELEASE_WORKFLOW.replace(step, step.replace("git fetch --no-tags origin main", "true")),
+            "step made conditional": RELEASE_WORKFLOW.replace(step, step.replace("        run: |", "        if: always()\n        run: |")),
+            "step tolerated": RELEASE_WORKFLOW.replace(step, step.replace("        run: |", "        continue-on-error: true\n        run: |")),
+            "step moved after publish": RELEASE_WORKFLOW.replace(step, "") + step,
+        }
+        for name, mutated in mutations.items():
+            with self.subTest(mutation=name):
+                self.assertNotEqual(mutated, RELEASE_WORKFLOW)
+                findings = validate_tag_reachability(mutated)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertRegex(findings[0], r"^(missing|conditional)-tag-reachability:")
+
+    def test_ignores_comment_and_whitespace_edits(self):
+        edited = RELEASE_WORKFLOW.replace("          # Full fetch of main", "          #   Full fetch of main, edited")
+        self.assertNotEqual(edited, RELEASE_WORKFLOW)
+        self.assertEqual(validate_tag_reachability(edited), [])
+
+    def test_fails_closed_when_the_workflow_shape_cannot_be_parsed(self):
+        self.assertTrue(validate_tag_reachability("name: Release\njobs: {}\n")[0].startswith("parse-error:"))
 
 
 if __name__ == "__main__":

@@ -98,6 +98,43 @@ def validate_release_gate(workflow):
     return []
 
 
+# The publish job must refuse a tag whose commit is not on main: a tag ref proves only
+# the ref's shape, and a branch ruleset does not constrain tags. Compared line by line
+# (comments and blank lines dropped) so edits to comments never matter, while a neutered
+# body (`exit 0`, `|| true`, swapped operands, no fetch) does.
+REACHABILITY_FETCH = "git fetch --no-tags origin main"
+REACHABILITY_CHECK = 'if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then'
+REACHABILITY_REFUSAL = "exit 1"
+
+
+def validate_tag_reachability(workflow):
+    try:
+        document = yaml.safe_load(workflow)
+        steps = _mapping(_mapping(document, "jobs"), "publish").get("steps")
+    except (WorkflowShapeError, yaml.YAMLError) as error:
+        return [f"parse-error: {error}"]
+    if not isinstance(steps, list):
+        return ["parse-error: publish steps are not a YAML sequence"]
+
+    publish_index = next(
+        (i for i, step in enumerate(steps) if isinstance(step, dict) and str(step.get("run", "")).strip().startswith("npm publish")),
+        len(steps),
+    )
+    for step in steps[:publish_index]:
+        run = step.get("run") if isinstance(step, dict) else None
+        if not isinstance(run, str) or "merge-base --is-ancestor" not in run:
+            continue
+        lines = [line.strip() for line in run.splitlines() if line.strip() and not line.strip().startswith("#")]
+        if "if" in step or "continue-on-error" in step:
+            return ["conditional-tag-reachability: the reachability step must always run and fail the job"]
+        if lines.count(REACHABILITY_CHECK) != 1 or REACHABILITY_FETCH not in lines:
+            continue
+        check = lines.index(REACHABILITY_CHECK)
+        if lines.index(REACHABILITY_FETCH) < check and REACHABILITY_REFUSAL in lines[check + 1 :]:
+            return []
+    return ["missing-tag-reachability: publish must refuse a tag whose commit is not reachable from main"]
+
+
 def validate_release_dependency(workflow):
     try:
         document = yaml.safe_load(workflow)
@@ -231,6 +268,7 @@ def main(argv):
 
     findings = [
         *validate_release_gate(workflow),
+        *validate_tag_reachability(workflow),
         *validate_release_dependency(workflow),
         *validate_verify_gate(manifests),
     ]

@@ -51,6 +51,13 @@ def run_gate(condition: str, run_header: str, body: str, tolerance: str = "") ->
         )
 
 
+def assert_refused(case: unittest.TestCase, result: subprocess.CompletedProcess[str]) -> None:
+    # A refusal is the checker reporting a finding, not a crash: a traceback also exits 1.
+    case.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+    case.assertNotIn("Traceback", result.stderr)
+    case.assertIn("ci.yml: ", result.stderr)
+
+
 class GateCoverageTests(unittest.TestCase):
     def test_fixture_ignores_ambient_gate_job(self):
         with patch.dict(os.environ, {"GATE_JOB": "wrong-gate"}):
@@ -83,7 +90,7 @@ class GateCoverageTests(unittest.TestCase):
         for body in bodies:
             with self.subTest(body=body):
                 result = run_gate(COMPLETE_CONDITION, "|", body)
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                assert_refused(self, result)
 
     def test_escaped_quote_outside_a_string_does_not_hide_the_exit(self):
         # Under bash `\"` is a literal quote, so `exit 1` still runs. The shell is named:
@@ -95,7 +102,7 @@ class GateCoverageTests(unittest.TestCase):
         # pwsh does not escape with `\`, so the string runs on and swallows `; exit 1`:
         # the step would exit zero on a pwsh runner (canonical gate checker, review M1).
         result = run_gate(COMPLETE_CONDITION, "|", r'echo \"; exit 1')
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        assert_refused(self, result)
 
     def test_shell_parameter_length_is_not_stripped_as_a_comment(self):
         # The vehicle changed, not the assertion: this pins comment stripping, and it
@@ -114,7 +121,7 @@ class GateCoverageTests(unittest.TestCase):
             "|",
             "exit 1",
         )
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        assert_refused(self, result)
 
     def test_supported_result_conditions_are_accepted(self):
         conditions = (
@@ -131,7 +138,7 @@ class GateCoverageTests(unittest.TestCase):
 
     def test_gate_contract_requires_explicit_status_override(self):
         result = run_gate("needs.build.result != 'success'", "|", "exit 1")
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        assert_refused(self, result)
 
     def test_multiline_continue_on_error_cannot_hide_a_non_failing_gate(self):
         for header in ("", ">-", "|-"):
@@ -163,7 +170,7 @@ class GateCoverageTests(unittest.TestCase):
         for condition in conditions:
             with self.subTest(condition=condition):
                 result = run_gate(condition, "|", "exit 1")
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                assert_refused(self, result)
 
     def test_folded_run_body_is_rejected(self):
         result = run_gate(
@@ -171,13 +178,13 @@ class GateCoverageTests(unittest.TestCase):
             ">",
             "echo gate\nexit 1",
         )
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        assert_refused(self, result)
 
     def test_exit_status_wrapping_to_zero_is_rejected(self):
         accepted = run_gate(COMPLETE_CONDITION, "|", "exit 255")
         self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
         result = run_gate(COMPLETE_CONDITION, "|", "exit 256")
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        assert_refused(self, result)
 
 
 class WorkflowHygieneTests(unittest.TestCase):
