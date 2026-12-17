@@ -50,6 +50,18 @@ export function PullRequestStepper({
     }
   }, [])
 
+  // A control that disables itself or unmounts (merge, Prev/Next, Dismiss) drops
+  // browser focus to <body>, where the dialog's arrow keys cannot hear it. Runs
+  // after every render because any of them can do it; the :disabled check is
+  // needed because the browser drops focus only after this effect has run.
+  useEffect(() => {
+    const active = document.activeElement
+    const dlg = dialogRef.current
+    if (active === document.body || (active?.matches(':disabled') && dlg?.contains(active))) {
+      dlg?.focus()
+    }
+  })
+
   // If the list drains entirely, there is nothing to step through — close via
   // the callback so the parent resets stepperOpen, rather than silently
   // rendering null and leaving a dangling open flag.

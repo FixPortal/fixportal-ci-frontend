@@ -100,6 +100,39 @@ for (const status of [403, 409]) {
   })
 }
 
+test('arrow keys keep paging after a focused stepper control goes away', async ({ page }) => {
+  const twoPrs = snapshot()
+  for (const { pullRequests } of twoPrs.repositories) {
+    pullRequests.push(...pullRequests.map((pr) => ({ ...pr, number: 102 })))
+  }
+  await page.route('**/fixture/admin-snapshot', (route) => route.fulfill({ json: twoPrs }))
+  await page.route('**/fixture/merge', (route) =>
+    route.fulfill({ status: 409, body: 'Head changed; refresh and review' }),
+  )
+  await openConsumer(page)
+  await page.getByRole('button', { name: /open pr/i }).click()
+  const dialog = page.getByRole('dialog', { name: 'Open pull requests' })
+  await expect(dialog.getByText('1 / 2')).toBeVisible()
+
+  // The merge button disables itself while its request is in flight.
+  await dialog.getByRole('button', { name: /^Rebase-merge PR/ }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Head changed')
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByText('2 / 2')).toBeVisible()
+
+  // Prev disables itself on reaching the first PR.
+  await dialog.getByRole('button', { name: /Prev/ }).click()
+  await expect(dialog.getByText('1 / 2')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByText('2 / 2')).toBeVisible()
+
+  // Dismiss unmounts together with the error.
+  await dialog.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await page.keyboard.press('ArrowLeft')
+  await expect(dialog.getByText('1 / 2')).toBeVisible()
+})
+
 test('submits one merge, displays its receipt and refreshes the snapshot', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-03T12:00:00Z') })
   const mergeRequests: unknown[] = []

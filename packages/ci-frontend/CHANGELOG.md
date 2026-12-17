@@ -35,6 +35,9 @@ lists every published release.
   organisation to another does. A finished merge is no longer dropped and a queue no
   longer abandoned, and a second click can no longer send a duplicate request while the
   first is still pending, including after an organisation round trip.
+- Arrow keys keep paging the open-PR stepper after a merge attempt, after Prev or Next
+  reaches the end of the list, and after a merge error is dismissed. Each of these
+  dropped keyboard focus out of the dialog.
 
 ## [3.7.1] - 2026-10-18
 
