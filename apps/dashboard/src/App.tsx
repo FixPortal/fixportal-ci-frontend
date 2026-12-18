@@ -47,9 +47,7 @@ function Board({
       }
     : {}
 
-  return (
-    <CiBoard adminSignal={adminSignal} apiBase={apiBase} {...(adminApi ?? {})} {...embedProps} />
-  )
+  return <CiBoard adminSignal={adminSignal} apiBase={apiBase} {...adminApi} {...embedProps} />
 }
 
 function EmbeddedBoard({ session }: AppProps) {
