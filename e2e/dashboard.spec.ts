@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 const snapshot = {
   refreshedAt: '',
@@ -80,6 +80,7 @@ async function openDashboard(
     release = resolve
   })
   if (!holdResponse) release()
+  await page.route('**/api/dashboard/auth', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/dashboard/snapshot', async (route) => {
     await responseReady
     await route.fulfill({
@@ -172,6 +173,7 @@ test('reserves the first viewport while the dashboard loads', async ({ page }) =
   const responseReady = new Promise<void>((resolve) => {
     release = resolve
   })
+  await page.route('**/api/dashboard/auth', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/dashboard/snapshot', async (route) => {
     await responseReady
     await route.fulfill({
@@ -206,3 +208,30 @@ test('preserves the desktop dashboard', async ({ page }) => {
     maxDiffPixelRatio: 0.017,
   })
 })
+
+for (const width of [390, 1280, 1920]) {
+  test(`aligns the sign-in strip with the board's right edge at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.route('**/api/dashboard/auth', (route) =>
+      route.fulfill({
+        json: {
+          tenantId: '00000000-0000-0000-0000-000000000000',
+          clientId: '00000000-0000-0000-0000-000000000000',
+          scope: 'api://00000000-0000-0000-0000-000000000000/access_as_user',
+        },
+      }),
+    )
+    await page.route('**/api/dashboard/snapshot', (route) =>
+      route.fulfill({ json: { ...snapshot, refreshedAt: new Date().toISOString() } }),
+    )
+    await page.goto('/')
+    const signIn = page.getByRole('button', { name: 'Sign in' })
+    await expect(signIn).toBeVisible()
+    const right = (locator: Locator) =>
+      locator.evaluate((element) => element.getBoundingClientRect().right)
+    const stripRight = await right(signIn)
+    const boardRight = await right(page.getByLabel('Select theme'))
+    console.log(`width ${width}: strip right ${stripRight}, board right ${boardRight}`)
+    expect(Math.abs(stripRight - boardRight)).toBeLessThanOrEqual(1)
+  })
+}

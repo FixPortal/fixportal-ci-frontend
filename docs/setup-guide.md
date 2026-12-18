@@ -142,25 +142,35 @@ the server: put it in a same-origin proxy or in your own `adminSnapshotFetcher` 
 
 ### Turn on Microsoft sign-in
 
-Sign-in is optional and off by default. To turn it on, set `Entra__TenantId` and
-`Entra__ClientId` on the backend. The board asks the backend
-(`GET /api/dashboard/auth`) at start whether sign-in is on, so the image needs no
+Sign-in is optional and off by default. The board asks the backend
+(`GET /api/dashboard/auth`) at start whether it is on, so the image needs no
 build-time setting. If the backend answers 204 or cannot be reached, the board
 stays public.
 
-The Microsoft Entra app registration needs:
+1. In the Microsoft Entra admin center, go to **App registrations** and choose
+   **New registration**. Set **Supported account types** to single tenant.
+2. Under **Authentication**, add a **Single-page application** platform with the
+   redirect URI `<your origin>/auth` (for example `https://ci.example.org/auth`).
+   For the local compose setup also add `http://localhost:8082/auth`.
+3. Under **Expose an API**, set the **Application ID URI** to `api://<client id>`
+   (the default suggestion), then add a scope named `access_as_user`.
+4. Under **Manifest**, set `requestedAccessTokenVersion` to `2` (v2 access tokens).
+5. Under **App roles**, create a role with the value `CiAdmin` and **Allowed member
+   types** set to users and groups.
+6. Under **Enterprise applications**, open the same application, choose **Users and
+   groups**, and assign `CiAdmin` to each person who may see private repositories
+   and merge.
+7. Copy the **Application (client) ID** and **Directory (tenant) ID** from the
+   registration's **Overview** page. Set both in the `.env` beside the backend's
+   `docker-compose.yml` as `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID`; the compose file
+   forwards them to the backend as `Entra__TenantId` and `Entra__ClientId`. Set both
+   or neither: the backend refuses to start with only one.
+8. Restart the backend. The board now shows **Sign in**.
 
-- **Supported account types**: single tenant.
-- **Platform**: single-page application, with the redirect URI `<your origin>/auth`
-  (for example `https://ci.example.org/auth`).
-- **Expose an API**: a scope named `access_as_user`.
-- **App roles**: a role with the value `CiAdmin`, assigned to the people who may
-  see private repositories and merge.
-- **Access token version**: v2 (`requestedAccessTokenVersion: 2` in the manifest).
-
-The nginx image allows the browser to reach `https://login.microsoftonline.com`
-for this and nothing else new. The board itself shows only whether the signed-in
-account holds the role; the backend checks the role on every admin request.
+A role assigned after someone has signed in does not appear until they choose
+**Sign out** and sign in again. The nginx image allows the browser to reach
+`https://login.microsoftonline.com` for this and nothing else new. The board only
+reads whether the account holds the role; the backend checks it on every admin request.
 
 ---
 
@@ -241,9 +251,9 @@ The callback runs in the browser, so send the request to **your own server** and
 attach the credential there. Omit `mergeFetcher` and the board posts
 `{ repo, pullNumber, headSha }` to `{apiBase}/api/dashboard/merge` with only a
 `content-type` header (`mergePullRequest.ts:31`). The CI backend rejects that
-with 401 unless the request carries `X-Admin-Key` (checked in `HandleMergeAsync`, `DashboardEndpoints.cs`),
+with 401 unless the request carries `X-Admin-Key` or, when Microsoft sign-in is on, a bearer token for an account with the `CiAdmin` role (checked in `HandleMergeAsync`, `DashboardEndpoints.cs`),
 its CORS policy allows only `GET` (`Program.cs:144`), and the shipped nginx adds
-no key. So the default path cannot succeed on its own: you need either a
+credential. So the default path cannot succeed on its own: you need Microsoft sign-in (the dashboard app does this for you), a
 **same-origin proxy that injects `X-Admin-Key`**, or a custom `mergeFetcher`
 that calls your own server. Either way the frontend never sees the key. The
 controls appear only for an effective admin — `adminSignal` alone does nothing

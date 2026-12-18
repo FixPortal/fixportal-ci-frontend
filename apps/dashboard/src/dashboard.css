@@ -76,6 +76,8 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
+  /* Same inset as the board's header: 16px on phones, and above 720px the gutter
+     of its 1100px column plus 24px (--ci-measure and --space-* live inside .ci-page). */
   padding: 8px 16px;
   background: var(--sb-bg);
   color: var(--sb-text);
@@ -109,4 +111,10 @@ body:has(.ci-page[data-theme='dark']) .session-bar {
 .session-bar__button:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+@media (min-width: 721px) {
+  .session-bar {
+    padding-inline: max(24px, calc((100% - 1100px) / 2 + 24px));
+  }
 }

@@ -18,6 +18,7 @@ export interface AdminSession {
 }
 
 const ADMIN_ROLE = 'CiAdmin'
+const EXPIRED = 'Your sign-in has expired. Sign out, then sign in again.'
 
 function needsInteraction(error: unknown): boolean {
   return (
@@ -38,27 +39,31 @@ export async function startEntraSession(config: AuthConfig): Promise<AdminSessio
   const request = { scopes: [config.scope] }
 
   await msal.initialize()
+  let account: AccountInfo | null = null
   try {
     const result = await msal.handleRedirectPromise()
     if (result?.account) msal.setActiveAccount(result.account)
-  } catch {
-    // A cancelled or declined sign-in rejects here; the public board still works.
+    account = msal.getActiveAccount() ?? msal.getAllAccounts()[0] ?? null
+  } catch (error) {
+    // A cancelled or declined sign-in rejects here. Stay signed out rather than
+    // fall back to the cached account: that would load as admin, fail to get a
+    // token and redirect straight back to Microsoft.
+    console.error('Microsoft sign-in did not complete', error)
   }
-
-  const account: AccountInfo | null = msal.getActiveAccount() ?? msal.getAllAccounts()[0] ?? null
   const roles = account?.idTokenClaims?.roles
   const isAdmin = Array.isArray(roles) && roles.includes(ADMIN_ROLE)
 
   // One redirect for every caller that fails together; the rest would otherwise
   // throw interaction_in_progress.
   let redirect: Promise<void> | null = null
+  let redirectAborted = false
 
   return {
     isAdmin,
     username: account?.username ?? null,
     signIn: () => {
-      msal.loginRedirect(request).catch(() => {
-        /* redirect aborted */
+      msal.loginRedirect(request).catch((error: unknown) => {
+        console.error('Microsoft sign-in redirect failed', error)
       })
     },
     signOut: async () => {
@@ -76,11 +81,15 @@ export async function startEntraSession(config: AuthConfig): Promise<AdminSessio
         return result.accessToken
       } catch (error) {
         if (!needsInteraction(error)) throw error
-        redirect ??= msal.acquireTokenRedirect({ ...request, account }).catch(() => {
-          /* interaction_in_progress or aborted; the page reloads after a real redirect */
-        })
+        // Never reset: the board polls, and a reset would redirect the user repeatedly.
+        redirect ??= msal
+          .acquireTokenRedirect({ ...request, account })
+          .catch((redirectError: unknown) => {
+            console.error('Microsoft token redirect failed', redirectError)
+            redirectAborted = true
+          })
         await redirect
-        throw error
+        throw redirectAborted ? new Error(EXPIRED) : error
       }
     },
   }
