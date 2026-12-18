@@ -9,7 +9,7 @@ The standalone guest dashboard runs on 5364. The separately built test consumer
 in `e2e/host` runs on 5365 and exercises the published `CiBoard` host callbacks.
 It is outside both shipped workspace builds. Its data and merge responses are
 synthetic and intercepted by Playwright; no credential or live GitHub mutation
-is required. The standalone app remains guest-only.
+is required. The standalone app stays guest-only unless the backend turns on Microsoft sign-in.
 
 The consumer checks private-data removal after a role change, permission and
 stale-head merge failures, the successful merge receipt and refresh, initial

@@ -9,11 +9,30 @@ import '@fix-portal/ci-frontend/tokens.css'
 import './dashboard.css'
 import '@fix-portal/ci-frontend/board.css'
 import { App } from './App'
+import { fetchAuthConfig } from './auth/authConfig'
+import type { AdminSession } from './auth/entraSession'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element #root not found')
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const container = root
+
+async function start(): Promise<AdminSession | null> {
+  const config = await fetchAuthConfig(import.meta.env.VITE_CI_API_BASE ?? '')
+  if (!config) return null
+  try {
+    // Loaded only when sign-in is on, so the stock build ships MSAL as a lazy chunk.
+    const { startEntraSession } = await import('./auth/entraSession')
+    return await startEntraSession(config)
+  } catch (error) {
+    console.error('Microsoft sign-in could not start; showing the public board', error)
+    return null
+  }
+}
+
+void start().then((session) => {
+  createRoot(container).render(
+    <StrictMode>
+      <App session={session} />
+    </StrictMode>,
+  )
+})

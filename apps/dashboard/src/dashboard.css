@@ -62,3 +62,51 @@
   font-display: swap;
   src: url('/fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
 }
+
+/* Session strip above the board. It sits outside .ci-page, which is where the
+ * library scopes its dark tokens, so it re-declares the board's dark values
+ * and follows the board's data-theme (or the OS scheme before the board has set
+ * one) through :has(). Keep these in step with tokens.css. */
+.session-bar {
+  --sb-bg: var(--app-bg);
+  --sb-text: var(--text);
+  --sb-border: var(--border-strong);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}
+body:has(.ci-page[data-theme='dark']) .session-bar {
+  --sb-bg: #07111f;
+  --sb-text: #e2e8f0;
+  --sb-border: #5b6b85;
+}
+@media (prefers-color-scheme: dark) {
+  body:has(.ci-page:not([data-theme='light'])) .session-bar {
+    --sb-bg: #07111f;
+    --sb-text: #e2e8f0;
+    --sb-border: #5b6b85;
+  }
+}
+.session-bar__button {
+  padding: 4px 12px;
+  border: 1px solid var(--sb-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sb-text);
+  font: inherit;
+  cursor: pointer;
+}
+.session-bar__button:hover {
+  border-color: var(--brand);
+}
+.session-bar__button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

@@ -35,10 +35,9 @@
 
 ## See it running
 
-The FixPortal organisation's own board is public at <https://www.fixportal.org/ci>.
-That is this dashboard, serving live data, with no install. `https://ci.fixportal.org` is
-the backend API host: observed on 2026-10-27, its root answers `301` to
-`https://www.fixportal.org/ci` and `GET /api/dashboard/snapshot` answers `200`.
+The FixPortal organisation's own board is public at <https://ci.fixportal.org/board>.
+That is this dashboard, serving live data, with no install. The same host serves the
+backend API under `/api/`.
 
 ## Quick start — Docker (no install required)
 
@@ -314,7 +313,7 @@ Registry: [GitHub Container Registry — fixportal-ci-frontend](https://github.c
 
 ### Public backend (guest / read-only)
 
-This host serves the API only; its root redirects to the board at `https://www.fixportal.org/ci`.
+This host serves the API under `/api/` and the board at `https://ci.fixportal.org/board`.
 
 ```
 https://ci.fixportal.org

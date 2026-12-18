@@ -115,7 +115,7 @@ const expectedCsp = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://login.microsoftonline.com",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
