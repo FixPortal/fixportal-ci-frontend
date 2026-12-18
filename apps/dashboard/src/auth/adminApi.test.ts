@@ -44,6 +44,32 @@ describe('mergeFetcher', () => {
     expect(JSON.parse(init.body as string)).toEqual({ repo: 'o/r', pullNumber: 7, headSha: 'head' })
   })
 
+  it.each([
+    ['merged:false', () => Response.json({ merged: false, sha: 'abc' })],
+    ['an HTML body', () => new Response('<html></html>', { status: 200 })],
+  ])('does not report %s as a merge', async (_name, make) => {
+    stubFetch(() => Promise.resolve(make()))
+    await expect(api.mergeFetcher('o/r', 1, 'h')).resolves.toEqual({
+      ok: false,
+      status: 200,
+      message: 'Invalid merge response',
+    })
+  })
+
+  it('returns the token failure message with a null status and logs it', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const fn = stubFetch(() => Promise.resolve(Response.json({ merged: true })))
+    const failing = createAdminApi('', () => Promise.reject(new Error('Your sign-in has expired.')))
+    await expect(failing.mergeFetcher('o/r', 1, 'h')).resolves.toEqual({
+      ok: false,
+      status: null,
+      message: 'Your sign-in has expired.',
+    })
+    expect(fn).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
   it.each([401, 403])('maps %i to a not-authorised message', async (status) => {
     stubFetch(() => Promise.resolve(new Response('{}', { status })))
     await expect(api.mergeFetcher('o/r', 1, 'h')).resolves.toEqual({
@@ -62,12 +88,15 @@ describe('mergeFetcher', () => {
     })
   })
 
-  it('never throws on a network failure', async () => {
+  it('never throws on a network failure, and logs it', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     stubFetch(() => Promise.reject(new TypeError('offline')))
     await expect(api.mergeFetcher('o/r', 1, 'h')).resolves.toEqual({
       ok: false,
       status: null,
       message: 'Network error',
     })
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
   })
 })

@@ -190,8 +190,10 @@ describe('App IDE embed', () => {
 
     const props = lastProps()
     expect(props.storageNamespace).toBe('fixportal-ide-embed')
-    expect(props.footerSlot).toBeTruthy()
-    expect(props.logo).toBeTruthy()
+    const logo = render(<>{props.logo}</>).container.firstElementChild
+    expect(logo?.className).toBe('sr-only')
+    expect(logo?.textContent).toBe('CI dashboard')
+    expect(render(<>{props.footerSlot}</>).container.childNodes).toHaveLength(0)
     expect(postMessage.mock.calls[0]?.[0]).toMatchObject({
       kind: 'partner.ready',
       payload: { connection: 'Ready' },

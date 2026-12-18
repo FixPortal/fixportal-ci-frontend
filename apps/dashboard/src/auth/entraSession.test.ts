@@ -96,6 +96,30 @@ describe('startEntraSession', () => {
     expect(session.isAdmin).toBe(expected)
   })
 
+  it('does not trust a cached admin account when the redirect rejects, and logs why', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    m.state.account = { username: 'a@b.c', idTokenClaims: { roles: ['CiAdmin'] } }
+    m.state.handleRedirect = () => Promise.reject(new Error('access_denied'))
+    const session = await startEntraSession(config)
+    expect(session.username).toBeNull()
+    expect(session.isAdmin).toBe(false)
+    await expect(session.getToken()).rejects.toThrow()
+    expect(m.instance.acquireTokenRedirect).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('signOut clears only this account and reloads', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    m.state.account = { username: 'a@b.c', idTokenClaims: { roles: ['CiAdmin'] } }
+    const session = await startEntraSession(config)
+    await session.signOut()
+    expect(m.instance.clearCache).toHaveBeenCalledWith({ account: m.state.account })
+    expect(reload).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
   it('signIn starts a redirect with the API scope', async () => {
     const session = await startEntraSession(config)
     session.signIn()
@@ -127,6 +151,19 @@ describe('getToken', () => {
     const results = await Promise.allSettled([session.getToken(), session.getToken()])
     expect(results.every((r) => r.status === 'rejected')).toBe(true)
     expect(m.instance.acquireTokenRedirect).toHaveBeenCalledTimes(1)
+  })
+
+  it('after an aborted redirect throws a plain expiry error, logs, and does not redirect again', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    m.instance.acquireTokenSilent.mockRejectedValue(m.interactionRequired())
+    m.instance.acquireTokenRedirect.mockRejectedValue(new Error('interaction_in_progress'))
+    const session = await signedIn()
+    const expired = 'Your sign-in has expired. Sign out, then sign in again.'
+    await expect(session.getToken()).rejects.toThrow(expired)
+    await expect(session.getToken()).rejects.toThrow()
+    expect(m.instance.acquireTokenRedirect).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
   })
 
   it('rethrows any other error without a redirect', async () => {
