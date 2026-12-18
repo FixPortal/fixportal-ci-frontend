@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@azure/msal-browser": "5.30.0",
     "@fix-portal/ci-frontend": "*",
     "@tanstack/react-query": "^5.108.4",
     "react": "^19.3.1",
