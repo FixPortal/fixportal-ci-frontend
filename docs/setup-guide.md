@@ -122,22 +122,45 @@ permission listed above. The rest of the dashboard works without this setup.
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Backend container exits with `GitHub:Owner must be configured` | It cannot find your `.env`                                                        | Make sure `.env` sits in the same folder as `docker-compose.yml`, and both lines are filled in |
 | Board says "waiting for snapshot" forever                      | The backend has not finished its first pass, or the token lacks **Actions: Read** | Check `docker compose logs backend`                                                            |
-| Board loads but your private repos are missing                 | Working as designed — the anonymous endpoint serves public repos only             | Nothing to fix. The stock image is guest-only; for an admin view see section 3                 |
+| Board loads but your private repos are missing                 | Working as designed — the anonymous endpoint serves public repos only             | Nothing to fix. For an admin view, turn on Microsoft sign-in (below) or see section 3          |
 
-**The stock image is guest-only.** It has no admin snapshot source
-(`apps/dashboard/src/App.tsx` passes only `adminSignal` and `apiBase`), and its
-nginx forwards no `X-Admin-Key` (`nginx.conf.template`), so no setting on the
-image makes it show private repositories or merge. Both need your own host
-(section 3). On the backend side, private repositories come only from
-`GET /api/dashboard/snapshot/admin` and merges only through
-`POST /api/dashboard/merge`; both require an `X-Admin-Key` header matching the
-backend's `Admin__AdminKey` setting (`Admin:AdminKey`, at least 16 characters;
-empty means both endpoints return 401). The backend's `docker-compose.yml` does
-not pass `Admin__AdminKey` through, so add it to the backend service's
-`environment` yourself. The key must stay on the server: put it in a
-same-origin proxy or in your own `adminSnapshotFetcher` / `mergeFetcher`
-backend, never in browser code. See the backend's `operator-handoff.md` for the
-full setting list.
+**The stock image shows the public board until you turn on Microsoft sign-in.**
+Without it the image has no admin snapshot source, and its nginx forwards no
+`X-Admin-Key` (`nginx.conf.template`), so it cannot show private repositories or
+merge. With sign-in on, the board adds a **Sign in** button; an account holding
+the `CiAdmin` role then gets private repositories and merge controls, using a
+Microsoft bearer token the browser sends to the backend. On the backend side,
+private repositories come only from `GET /api/dashboard/snapshot/admin` and merges
+only through `POST /api/dashboard/merge`. Besides a bearer token those endpoints
+accept an `X-Admin-Key` header matching the backend's `Admin__AdminKey` setting
+(`Admin:AdminKey`, at least 16 characters; empty means no key is accepted). The
+backend's `docker-compose.yml` does not pass `Admin__AdminKey` through, so add it
+to the backend service's `environment` yourself if you use it. The key must stay on
+the server: put it in a same-origin proxy or in your own `adminSnapshotFetcher` /
+`mergeFetcher` backend, never in browser code. See the backend's
+`operator-handoff.md` for the full setting list.
+
+### Turn on Microsoft sign-in
+
+Sign-in is optional and off by default. To turn it on, set `Entra__TenantId` and
+`Entra__ClientId` on the backend. The board asks the backend
+(`GET /api/dashboard/auth`) at start whether sign-in is on, so the image needs no
+build-time setting. If the backend answers 204 or cannot be reached, the board
+stays public.
+
+The Microsoft Entra app registration needs:
+
+- **Supported account types**: single tenant.
+- **Platform**: single-page application, with the redirect URI `<your origin>/auth`
+  (for example `https://ci.example.org/auth`).
+- **Expose an API**: a scope named `access_as_user`.
+- **App roles**: a role with the value `CiAdmin`, assigned to the people who may
+  see private repositories and merge.
+- **Access token version**: v2 (`requestedAccessTokenVersion: 2` in the manifest).
+
+The nginx image allows the browser to reach `https://login.microsoftonline.com`
+for this and nothing else new. The board itself shows only whether the signed-in
+account holds the role; the backend checks the role on every admin request.
 
 ---
 

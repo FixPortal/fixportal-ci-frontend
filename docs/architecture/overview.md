@@ -13,7 +13,11 @@ pull requests, reviewer signals, ready-to-merge verdicts, deploy/package lanes,
 per-repo metrics, and a 24-hour CI trend — all rendered from a backend snapshot
 contract with separate guest and privileged admin retrieval paths. The guest
 path uses the default endpoint or `snapshotFetcher`; the privileged path uses
-`adminSnapshotUrl` or `adminSnapshotFetcher`. It is the presentation
+`adminSnapshotUrl` or `adminSnapshotFetcher`. The dashboard app can fill the
+privileged path with a Microsoft sign-in: it asks the backend
+(`GET /api/dashboard/auth`) whether sign-in is on, and if so loads
+`@azure/msal-browser` lazily and sends a bearer token with the admin snapshot and
+merge calls. It also runs inside the FixPortal IDE (`?embed=fixportal-ide`). It is the presentation
 layer for the FixPortal CI backend, extracted so it can be reused independently.
 The board has no hard dependency on any FixPortal package: the brand is
 injectable and the design tokens are vendored.
