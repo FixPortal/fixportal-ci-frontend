@@ -29,7 +29,7 @@ PACKAGE_MANIFESTS = {
     "root": {
         "name": "root",
         "scripts": {
-            "verify": "npm audit --omit=dev --audit-level=high && npm run format && npm run lint && npm run test && npm run test:scripts && npm run typecheck -w @fix-portal/ci-frontend && npm run coverage -w @fix-portal/ci-frontend && npm run build:lib && npm run build:app",
+            "verify": "npm audit --omit=dev --audit-level=high && npm run format && npm run build:lib && npm run lint && npm run test && npm run test:scripts && npm run typecheck -w @fix-portal/ci-frontend && npm run coverage -w @fix-portal/ci-frontend && npm run build:app",
             "format": "prettier --check .",
             "lint": "eslint . --max-warnings=35",
             "test": "npm run test --workspaces --if-present",
