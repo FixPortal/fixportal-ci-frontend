@@ -25,6 +25,8 @@ lists every published release.
 - "Merge all (oldest first)" and the oldest-first PR list now order by the instant a PR
   was opened, so timestamps that mix UTC offsets or fractional-second precision sort
   correctly. An unparseable timestamp sorts last.
+- A board limited by `repositoryScope` to a repository that a non-admin cannot see now
+  says so and suggests signing in, instead of "No repositories found."
 - Draft PR cards are no longer dimmed, which left their small text below WCAG AA
   contrast. They keep the "draft" label and gain a dashed left edge.
 

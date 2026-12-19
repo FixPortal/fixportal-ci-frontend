@@ -337,6 +337,28 @@ describe('CiBoardContent controlled repository scope', () => {
     },
   )
 
+  it.each([false, true])(
+    'tells a signed-out viewer why a private scoped repository is missing (Hide No-CI: %s)',
+    async (hideNoCi) => {
+      localStorage.setItem('ci-dashboard:hide-no-ci:signed-out-scope', String(hideNoCi))
+      render(
+        <CiBoard
+          adminSignal={false}
+          snapshotFetcher={async () => scopedSnapshot}
+          repositoryScope="FixPortal/controlled"
+          storageNamespace="signed-out-scope"
+        />,
+      )
+
+      expect(
+        await screen.findByText(
+          'This repository is not on the public board. If it is private, sign in as an administrator to see it.',
+        ),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/No repositories found|No-CI — hidden/)).not.toBeInTheDocument()
+    },
+  )
+
   it('derives the summary, descriptor, counters, and stepper from the scoped repository', async () => {
     renderScopedBoard('FixPortal/controlled')
 

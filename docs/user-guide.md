@@ -96,6 +96,7 @@ A line under the toolbar reads "N of M repositories" when filters apply. If noth
 - "Dashboard unavailable. Retrying automatically.", with "Retry now": the first load failed.
 - "refresh failed · retrying", beside the "updated" time: a later refresh failed. The last good data stays on screen, so check its age.
 - "No repositories found.": nothing visible to you.
+- "This repository is not on the public board. If it is private, sign in as an administrator to see it.": the host, such as the FixPortal IDE, shows one repository only, and it is not public.
 - "All repositories are No-CI — hidden.": Hide No-CI is on and every repository has no CI. Use "Show No-CI · N hidden".
 
 ## If something looks wrong

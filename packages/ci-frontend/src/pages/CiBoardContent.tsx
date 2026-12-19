@@ -60,8 +60,18 @@ function buildRepoList(
   onClearFilters: () => void,
   isAdmin: boolean,
   merge: PrMerge,
+  scopeIsNotPublic: boolean,
 ) {
   if (visibleRepos.length === 0) {
+    // Checked first: no filter can bring back a repository this viewer may not see.
+    if (scopeIsNotPublic) {
+      return (
+        <div className="state-msg">
+          This repository is not on the public board. If it is private, sign in as an administrator
+          to see it.
+        </div>
+      )
+    }
     // Hide No-CI alone has emptied the board: clearing filters cannot restore
     // anything, so don't offer a "Clear filters" affordance that wouldn't help —
     // name the real cause (the toggle lives in the toolbar). Checked before the
@@ -329,6 +339,7 @@ export function CiBoardContent() {
     filters.clear,
     isAdmin,
     merge,
+    hasRepositoryScope && !isAdmin && repositories.length === 0,
   )
 
   return (
