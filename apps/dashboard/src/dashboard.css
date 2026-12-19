@@ -71,6 +71,7 @@
   --sb-bg: var(--app-bg);
   --sb-text: var(--text);
   --sb-border: var(--border-strong);
+  --sb-error: #991b1b;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -88,13 +89,18 @@ body:has(.ci-page[data-theme='dark']) .session-bar {
   --sb-bg: #07111f;
   --sb-text: #e2e8f0;
   --sb-border: #5b6b85;
+  --sb-error: #fecaca;
 }
 @media (prefers-color-scheme: dark) {
   body:has(.ci-page:not([data-theme='light'])) .session-bar {
     --sb-bg: #07111f;
     --sb-text: #e2e8f0;
     --sb-border: #5b6b85;
+    --sb-error: #fecaca;
   }
+}
+.session-bar__error {
+  color: var(--sb-error);
 }
 .session-bar__button {
   padding: 4px 12px;

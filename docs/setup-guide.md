@@ -165,7 +165,9 @@ stays public.
    `docker-compose.yml` as `ENTRA_TENANT_ID` and `ENTRA_CLIENT_ID`; the compose file
    forwards them to the backend as `Entra__TenantId` and `Entra__ClientId`. Set both
    or neither: the backend refuses to start with only one.
-8. Restart the backend. The board now shows **Sign in**.
+8. Recreate the backend container with `docker compose up -d backend`, then reload the
+   page. `docker compose restart` keeps the old environment, so it does not pick up
+   the new settings. The board now shows **Sign in**.
 
 A role assigned after someone has signed in does not appear until they choose
 **Sign out** and sign in again. The nginx image allows the browser to reach

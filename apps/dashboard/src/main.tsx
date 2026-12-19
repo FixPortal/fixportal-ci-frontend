@@ -11,6 +11,7 @@ import '@fix-portal/ci-frontend/board.css'
 import { App } from './App'
 import { fetchAuthConfig } from './auth/authConfig'
 import type { AdminSession } from './auth/entraSession'
+import { mountWithDeadline } from './mount'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element #root not found')
@@ -29,8 +30,9 @@ async function start(): Promise<AdminSession | null> {
   }
 }
 
-void start().then((session) => {
-  createRoot(container).render(
+const reactRoot = createRoot(container)
+mountWithDeadline(start, (session) => {
+  reactRoot.render(
     <StrictMode>
       <App session={session} />
     </StrictMode>,
