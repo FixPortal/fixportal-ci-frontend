@@ -13,6 +13,8 @@ const m = vi.hoisted(() => {
   const state = {
     account: null as null | { username: string; idTokenClaims?: { roles?: string[] } },
     handleRedirect: (): Promise<unknown> => Promise.resolve(null),
+    // An account is cached but was never made active (for example, after another account signed out).
+    cachedOnly: false,
   }
   const instance = {
     initialize: vi.fn(() => {
@@ -24,7 +26,7 @@ const m = vi.hoisted(() => {
       return state.handleRedirect()
     }),
     setActiveAccount: vi.fn(),
-    getActiveAccount: vi.fn(() => state.account),
+    getActiveAccount: vi.fn(() => (state.cachedOnly ? null : state.account)),
     getAllAccounts: vi.fn(() => (state.account ? [state.account] : [])),
     acquireTokenSilent: vi.fn(),
     acquireTokenRedirect: vi.fn(() => Promise.resolve()),
@@ -62,6 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   m.calls.length = 0
   m.state.account = null
+  m.state.cachedOnly = false
   m.state.handleRedirect = () => Promise.resolve(null)
 })
 
@@ -109,6 +112,23 @@ describe('startEntraSession', () => {
     log.mockRestore()
   })
 
+  it('stays signed out for a cached account that is not the active one', async () => {
+    m.state.account = { username: 'a@b.c', idTokenClaims: { roles: ['CiAdmin'] } }
+    m.state.cachedOnly = true
+    const session = await startEntraSession(config)
+    expect(session.username).toBeNull()
+    expect(session.isAdmin).toBe(false)
+  })
+
+  it('signIn rejects and logs when the redirect cannot start', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    m.instance.loginRedirect.mockRejectedValueOnce(new Error('blocked'))
+    const session = await startEntraSession(config)
+    await expect(session.signIn()).rejects.toThrow('blocked')
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
   it('signOut clears only this account and reloads', async () => {
     const reload = vi.fn()
     vi.stubGlobal('location', { reload })
@@ -122,7 +142,7 @@ describe('startEntraSession', () => {
 
   it('signIn asks Microsoft to choose the account, with the API scope', async () => {
     const session = await startEntraSession(config)
-    session.signIn()
+    await session.signIn()
     expect(m.instance.loginRedirect).toHaveBeenCalledWith({
       scopes: [config.scope],
       prompt: 'select_account',

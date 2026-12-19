@@ -12,7 +12,7 @@ export interface AdminSession {
   username: string | null
   /** The id token's roles include CiAdmin. The backend still enforces it. */
   isAdmin: boolean
-  signIn(): void
+  signIn(): Promise<void>
   signOut(): Promise<void>
   getToken(): Promise<string>
 }
@@ -43,7 +43,9 @@ export async function startEntraSession(config: AuthConfig): Promise<AdminSessio
   try {
     const result = await msal.handleRedirectPromise()
     if (result?.account) msal.setActiveAccount(result.account)
-    account = msal.getActiveAccount() ?? msal.getAllAccounts()[0] ?? null
+    // Active account only: MSAL clears it when that account signs out, whereas
+    // getAllAccounts()[0] could pick up another cached account and sign the page in as it.
+    account = msal.getActiveAccount()
   } catch (error) {
     // A cancelled or declined sign-in rejects here. Stay signed out rather than
     // fall back to the cached account: that would load as admin, fail to get a
@@ -61,10 +63,13 @@ export async function startEntraSession(config: AuthConfig): Promise<AdminSessio
   return {
     isAdmin,
     username: account?.username ?? null,
-    signIn: () => {
-      msal.loginRedirect({ ...request, prompt: 'select_account' }).catch((error: unknown) => {
+    signIn: async () => {
+      try {
+        await msal.loginRedirect({ ...request, prompt: 'select_account' })
+      } catch (error) {
         console.error('Microsoft sign-in redirect failed', error)
-      })
+        throw error
+      }
     },
     signOut: async () => {
       await msal.clearCache(account ? { account } : undefined)
