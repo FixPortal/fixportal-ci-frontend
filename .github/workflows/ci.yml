@@ -85,6 +85,11 @@ jobs:
           cmp LICENSE packages/ci-frontend/LICENSE
           cmp NOTICE packages/ci-frontend/NOTICE
 
+      - name: Build library
+        # Before Lint: the dashboard and the fixtures import the built package, and
+        # type-aware lint needs its dist/*.d.ts to resolve them.
+        run: npm run build:lib
+
       - name: Lint
         run: npm run lint
 
@@ -110,9 +115,6 @@ jobs:
 
       - name: Gate library coverage
         run: npm run coverage -w @fix-portal/ci-frontend
-
-      - name: Build library
-        run: npm run build:lib
 
       - name: Build standalone app
         run: npm run build:app
