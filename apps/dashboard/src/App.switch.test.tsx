@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { AdminSession } from './auth/entraSession'
@@ -52,6 +52,8 @@ it('switches from the public to the admin snapshot, and a late public reply cann
   const publicGate = new Promise<void>((resolve) => {
     releasePublic = resolve
   })
+  const publicReply = Response.json(snapshot('public-repo', false))
+  const readPublicReply = vi.spyOn(publicReply, 'json')
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -59,7 +61,7 @@ it('switches from the public to the admin snapshot, and a late public reply cann
         return Response.json(snapshot('secret-repo', true))
       }
       await publicGate
-      return Response.json(snapshot('public-repo', false))
+      return publicReply
     }),
   )
   const admin: AdminSession = {
@@ -76,7 +78,12 @@ it('switches from the public to the admin snapshot, and a late public reply cann
 
   releasePublic()
   await vi.waitFor(() => {
-    expect(screen.getByText('secret-repo')).toBeTruthy()
+    expect(readPublicReply).toHaveBeenCalled()
   })
+  // Let the board finish with the reply it has just read before looking at the page.
+  await act(async () => {
+    await readPublicReply.mock.results[0]?.value
+  })
+  expect(screen.getByText('secret-repo')).toBeTruthy()
   expect(screen.queryByText('public-repo')).toBeNull()
 })
