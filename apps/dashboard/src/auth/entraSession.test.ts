@@ -120,10 +120,13 @@ describe('startEntraSession', () => {
     vi.unstubAllGlobals()
   })
 
-  it('signIn starts a redirect with the API scope', async () => {
+  it('signIn asks Microsoft to choose the account, with the API scope', async () => {
     const session = await startEntraSession(config)
     session.signIn()
-    expect(m.instance.loginRedirect).toHaveBeenCalledWith({ scopes: [config.scope] })
+    expect(m.instance.loginRedirect).toHaveBeenCalledWith({
+      scopes: [config.scope],
+      prompt: 'select_account',
+    })
   })
 })
 

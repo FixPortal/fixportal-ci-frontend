@@ -231,7 +231,6 @@ for (const width of [390, 1280, 1920]) {
       locator.evaluate((element) => element.getBoundingClientRect().right)
     const stripRight = await right(signIn)
     const boardRight = await right(page.getByLabel('Select theme'))
-    console.log(`width ${width}: strip right ${stripRight}, board right ${boardRight}`)
     expect(Math.abs(stripRight - boardRight)).toBeLessThanOrEqual(1)
   })
 }
