@@ -62,7 +62,7 @@ export async function startEntraSession(config: AuthConfig): Promise<AdminSessio
     isAdmin,
     username: account?.username ?? null,
     signIn: () => {
-      msal.loginRedirect(request).catch((error: unknown) => {
+      msal.loginRedirect({ ...request, prompt: 'select_account' }).catch((error: unknown) => {
         console.error('Microsoft sign-in redirect failed', error)
       })
     },
