@@ -94,6 +94,12 @@ export default defineConfig([
     },
   },
   {
+    // eslint-plugin-sonarjs 4.2.3 dropped this rule's own test-filename check (SonarQube now
+    // applies it from rule metadata, which ESLint ignores), so it fired on every source file.
+    ignores: ['**/*.{test,spec}.{ts,tsx}'],
+    rules: { 'sonarjs/no-empty-test-file': 'off' },
+  },
+  {
     // The single boundary file that may call a bare new Date().
     files: ['src/**/clock.{ts,tsx}', 'packages/*/src/**/clock.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', noEnum, noDefaultExport] },

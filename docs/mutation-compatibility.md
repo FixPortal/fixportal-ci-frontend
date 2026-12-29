@@ -1,7 +1,7 @@
 # Stryker 10 / Vitest 5 compatibility guard
 
 The explicit `test:mutation` entrypoint validates the exact installed tuple
-(Stryker 10.1.1, Vitest 5.1.1), resolved from the root `node_modules` where npm
+(Stryker 10.2.0, Vitest 5.1.2), resolved from the root `node_modules` where npm
 hoists them. Unknown versions, shadow Vitest resolution and escaping paths fail
 closed. There is no installation hook, package acquisition or patching of
 `node_modules`.
@@ -26,6 +26,11 @@ historical, and are runner-limited only where their actual tuple supports that
 attribution. Targeted canary proofs do not establish a whole-project score.
 Production mutation scope, observational break:null, and the existing job budget
 are unchanged. A full corrected measurement needs a separate run and review.
+
+Stryker 10.2.0 was reviewed against this guard: `@stryker-mutator/vitest-runner`
+differs from 10.1.1 only in its `package.json`, so the test-name matching is
+unchanged. Core adds a `BitwiseOperator` mutator, so mutant counts and scores from
+10.2.0 onwards are not directly comparable with earlier runs.
 
 Version changes require an explicit review against the canary, not silent
 fallback. Required canary reports are retained under the package's generated

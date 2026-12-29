@@ -20,9 +20,9 @@ const symlinks = {
   skip: process.platform === 'win32' ? 'symlink creation needs privilege on Windows' : false,
 }
 const packages = {
-  'node_modules/@stryker-mutator/core': '10.1.1',
-  [runnerPath]: '10.1.1',
-  'node_modules/vitest': '5.1.1',
+  'node_modules/@stryker-mutator/core': '10.2.0',
+  [runnerPath]: '10.2.0',
+  'node_modules/vitest': '5.1.2',
 }
 const owned = []
 afterEach(() => {
@@ -63,7 +63,7 @@ describe('guarded installed runner compatibility', () => {
     const { root } = fixture()
     const shadow = path.join(root, runnerPath, 'node_modules/vitest')
     fs.mkdirSync(shadow, { recursive: true })
-    fs.writeFileSync(path.join(shadow, 'package.json'), '{"version":"5.1.1"}')
+    fs.writeFileSync(path.join(shadow, 'package.json'), '{"version":"5.1.2"}')
     assert.throws(() => ensureCompatibility(root), /Unexpected runner-local Vitest resolution/)
   })
   for (const parent of ['.mutation-canary-tmp', 'reports'])
