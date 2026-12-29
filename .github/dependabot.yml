@@ -84,7 +84,7 @@ updates:
     schedule:
       interval: monthly
     ignore:
-      - dependency-name: "*"
+      - dependency-name: '*'
 
   # Synced canonical lock files: bumps arrive by re-sync from fixportal-agents-skills.
   - package-ecosystem: npm
@@ -92,4 +92,4 @@ updates:
     schedule:
       interval: monthly
     ignore:
-      - dependency-name: "*"
+      - dependency-name: '*'
